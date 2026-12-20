@@ -1,0 +1,38 @@
+name: Resultats en direct
+
+# Toutes les 10 minutes pendant les heures de match (12 h - 9 h UTC, soit 13 h - 10 h a Paris en hiver) :
+# calendrier sur 11 jours, scores et tirs cadres de chaque joueur des matchs en cours ou termines.
+# Rien n'est enregistre si rien n'a change.
+on:
+  schedule:
+    - cron: "*/10 12-23 * * *"
+    - cron: "*/10 0-8 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: donnees-du-site
+  cancel-in-progress: false
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Calendrier et resultats
+        run: python scripts/update.py --mode live
+      - name: Enregistrer
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/live.json
+          if git diff --cached --quiet; then echo "Pas de changement"; exit 0; fi
+          git commit -m "Resultats du $(date -u +%Y-%m-%d\ %H:%M) UTC"
+          git pull --rebase -X theirs origin main || true
+          git push
