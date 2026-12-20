@@ -260,9 +260,14 @@ def update_players(now):
 
 # ---------------------------------------------------------------- calendrier et resultats
 def compact_game(g, date):
-    return {"id": g["id"], "date": date, "start": g.get("startTimeUTC"), "state": g.get("gameState"),
+    # Pas de suivi en direct : un match en cours est simplement « LIVE » (sans score), et le score
+    # n'apparait qu'a la fin. Ainsi live.json ne change (et le site ne se met a jour) qu'au debut et a la fin des matchs.
+    st = g.get("gameState")
+    st = {"PRE": "FUT", "CRIT": "LIVE"}.get(st, st)
+    done = st in FINISHED
+    return {"id": g["id"], "date": date, "start": g.get("startTimeUTC"), "state": st,
             "home": g["homeTeam"]["abbrev"], "away": g["awayTeam"]["abbrev"],
-            "hs": g["homeTeam"].get("score"), "as": g["awayTeam"].get("score")}
+            "hs": g["homeTeam"].get("score") if done else None, "as": g["awayTeam"].get("score") if done else None}
 
 
 def boxscore(gid):
@@ -313,7 +318,7 @@ def update_live(now):
     box = {}
     for dd, games in days.items():
         for g in games:
-            if g["state"] not in STARTED:
+            if g["state"] not in FINISHED:   # feuille de match seulement une fois le match fini
                 continue
             key = str(g["id"])
             cached = old_box.get(key)
