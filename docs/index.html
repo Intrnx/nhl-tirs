@@ -8,20 +8,20 @@
 <meta name="keywords" content="tirs cadrés NHL, shots on goal NHL, stats joueurs NHL, hockey, séries, probabilités">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#070b10">
-<link rel="canonical" href="https://intrnx.github.io/nhl-tirs/">
+<link rel="canonical" href="./">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:site_name" content="Tirs cadrés NHL">
 <meta property="og:title" content="Tirs cadrés NHL – les stats de chaque joueur, chaque soir">
 <meta property="og:description" content="10 derniers matchs, séries en cours, réussite 1+ à 6+ et défenses du soir. Mis à jour automatiquement.">
-<meta property="og:url" content="https://intrnx.github.io/nhl-tirs/">
-<meta property="og:image" content="https://intrnx.github.io/nhl-tirs/og.png">
+<meta property="og:url" content="./">
+<meta property="og:image" content="og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Tirs cadrés NHL">
 <meta name="twitter:description" content="Les tirs cadrés de chaque joueur NHL, chaque soir.">
-<meta name="twitter:image" content="https://intrnx.github.io/nhl-tirs/og.png">
+<meta name="twitter:image" content="og.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1219'/%3E%3Cellipse cx='32' cy='38' rx='20' ry='8' fill='%23202a36'/%3E%3Crect x='12' y='28' width='40' height='10' fill='%23202a36'/%3E%3Cellipse cx='32' cy='28' rx='20' ry='8' fill='%2338bdf8'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -302,6 +302,17 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;b
 .chipline b{color:var(--text)}
 .livebadge{display:inline-flex;align-items:center;gap:6px;color:var(--bad);font-weight:700}
 .livebadge:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--bad);animation:pulse 1.6s infinite}
+.cmp .cmp-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.cmp .cmp-h small{color:var(--muted)}
+.cmp .clr{background:none;border:1px solid var(--line2);color:var(--muted);border-radius:999px;padding:4px 11px;font:inherit;font-size:12px;cursor:pointer}
+.cmp .clr:hover{color:var(--text)}
+.flash{background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.35);color:#bae6fd;border-radius:10px;padding:8px 12px;font-size:13px;margin:0 0 10px}
+.flash.err{background:var(--bad-bg);border-color:rgba(248,113,113,.4);color:#fecaca}
+.edge{display:inline-block;min-width:56px;text-align:center;padding:3px 7px;border-radius:8px;font-weight:700;font-size:12px}
+.edge.pos{background:var(--good-bg);color:#86efac}.edge.neg{background:var(--bad-bg);color:#fca5a5}
+.warn-i{color:#fbbf24;cursor:help}
+.oddtag{display:block;margin-top:5px;font-size:11px;white-space:nowrap;text-align:center}
+.oddtag .edge{min-width:0;padding:1px 6px;font-size:11px}
 .notice{background:var(--panel);border:1px dashed var(--line2);border-radius:var(--r);padding:16px;color:var(--muted);text-align:center;margin:10px 0}
 @media (max-width:760px){
   .res-row{grid-template-columns:1fr 60px;grid-template-areas:"n s" "t s"}
@@ -352,6 +363,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;b
     <div class="spot" id="spot"></div>
     <div class="gwrap" id="gwrap"><button class="gnav l" id="gPrev" aria-label="Matchs précédents">‹</button><div class="games" id="games"></div><button class="gnav r" id="gNext" aria-label="Matchs suivants">›</button></div>
     <div id="matchup"></div>
+    <div id="cmp"></div>
     <div class="controls" id="sortCtl">
       <select id="sort" aria-label="Trier">
         <option value="p">Tri : probabilité</option>
@@ -369,6 +381,11 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;b
   </section>
 
   <section id="v-top" class="view hidden">
+    <div class="card hidden" id="cmpTopCard">
+      <h3>💰 Les meilleures cotes relevées du jour</h3>
+      <p style="margin:0 0 10px">Les cotes que tu as relevées avec le favori « Comparer », toutes lignes confondues, classées par avantage (probabilité × cote − 1). Positif = la cote est au-dessus de la cote juste.</p>
+      <table class="t"><thead id="cmpTopHead"></thead><tbody id="cmpTopBody"></tbody></table>
+    </div>
     <div class="card" id="pharesCard">
       <h3>⭐ Le joueur phare de chaque match</h3>
       <p style="margin:0 0 12px">Pour chaque match, le pari tirs cadrés le plus fiable parmi ceux dont la cote juste est entre 1.50 et 2.50. Fiabilité = la plus basse des trois mesures : probabilité du modèle, réussite sur la saison et sur les 10 derniers matchs. <b>À jouer seulement si ta cote est au-dessus de la cote juste.</b></p>
@@ -574,7 +591,7 @@ function playerRow(p,idx){
   c.appendChild(bx);row.appendChild(c);
   var r=el('div','c-r rates');
   [[L.l5+'/5','5 der.'],[L.l10+'/'+Math.min(10,p.gp),'10 der.'],[pct(L.season),'saison']].forEach(function(a,i){var d=el('div');d.appendChild(el('b',null,a[0]));d.appendChild(document.createTextNode(' '+a[1]));if(i===2){var m=el('div','meter'),bar=el('i');bar.style.width='0';m.appendChild(bar);d.appendChild(m);requestAnimationFrame(function(){requestAnimationFrame(function(){bar.style.width=Math.round(L.season*100)+'%';});});}r.appendChild(d);});
-  row.appendChild(r);var o=el('div','c-o');o.appendChild(ring(L.p,L.fair?'juste '+L.fair.toFixed(2):''));row.appendChild(o);return row;
+  row.appendChild(r);var o=el('div','c-o');o.appendChild(ring(L.p,L.fair?'juste '+L.fair.toFixed(2):''));var od=oddFor(curGame(),p.id,k);if(od){var ot=el('span','oddtag','cote '+od.toFixed(2)+' ');var e=L.p*od-1;ot.appendChild(el('span','edge '+(e>0?'pos':'neg'),fmtEdge(e)));o.appendChild(ot);}row.appendChild(o);return row;
 }
 function sortPlayers(arr,get){var k=S.line;return arr.sort(function(A,B){var a=get(A),b=get(B),La=a.lines[k-1],Lb=b.lines[k-1];
   switch(S.sort){case 'season':return Lb.season-La.season;case 'l10':return Lb.l10-La.l10||Lb.p-La.p;case 'streak':return streak(b,k)-streak(a,k)||Lb.p-La.p;default:return Lb.p-La.p;}});}
@@ -764,12 +781,60 @@ function nextGameOf(team){var today=usToday(),res=null;(S.L.days||[]).forEach(fu
   document.addEventListener('keydown',function(e){if(e.key==='/'&&document.activeElement!==inp&&!/input|select|textarea/i.test(document.activeElement.tagName)){e.preventDefault();inp.focus();}});})();
 
 /* ---------- navigation ---------- */
+
+/* ---------- cotes relevées avec le favori « Comparer » (gardées dans ce navigateur seulement) ---------- */
+var ODDS={},FLASH=null;
+function oddsLoad(){try{ODDS=JSON.parse(localStorage.getItem('cotes')||'{}')||{};}catch(e){ODDS={};}}
+function oddsSave(){try{localStorage.setItem('cotes',JSON.stringify(ODDS));}catch(e){}}
+var fmtEdge=function(e){return (e>0?'+':'−')+Math.abs(Math.round(e*100))+' %';};
+function teamFromName(s){var n=norm(s),best=null;Object.keys(TEAMS).forEach(function(a){if(norm(TEAMS[a][0])===n)best=a;});if(best)return best;
+  Object.keys(TEAMS).forEach(function(a){var w=TEAMS[a][0].split(' '),nick=norm(w[w.length-1]);if(!best&&nick.length>3&&n.indexOf(nick)>=0)best=a;});return best;}
+function findPlayer(abbr,name){var ids=S.P.rosters[abbr]||[],n=norm(name),w=String(name).trim().split(/\s+/),last=norm(w.slice(1).join(''))||n,fi=norm(w[0]).charAt(0),hit=null,cand=[];
+  ids.forEach(function(id){var pl=S.P.players[id];if(!pl)return;if(norm(pl.n)===n)hit=id;if(norm(pl.n.split(' ').slice(1).join(''))===last)cand.push(id);});
+  if(hit)return String(hit);if(cand.length===1)return String(cand[0]);var c2=cand.filter(function(id){return norm(S.P.players[id].n).charAt(0)===fi;});return c2.length===1?String(c2[0]):null;}
+function oddsImport(){
+  var h=location.hash;if(h.indexOf('#c=')!==0)return;var d;
+  try{d=JSON.parse(decodeURIComponent(h.slice(3)));}catch(e){d=null;}
+  try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
+  if(!d||!d.r||!d.r.length){FLASH={err:true,txt:'Aucune cote de tirs cadrés trouvée sur la page. Ouvre un match NHL, puis relance le favori.'};return;}
+  var ab=(d.teams||[]).map(teamFromName);
+  if(ab.length<2||!ab[0]||!ab[1]){FLASH={err:true,txt:'Équipes non reconnues : '+(d.teams||[]).join(' / ')};return;}
+  var game=null;(S.L.days||[]).forEach(function(day){day.games.forEach(function(g){if(!game&&!isOver(g)&&((g.home===ab[0]&&g.away===ab[1])||(g.home===ab[1]&&g.away===ab[0])))game=g;});});
+  if(!game){FLASH={err:true,txt:'Match '+ab.join(' – ')+' introuvable dans le calendrier des 7 prochains jours.'};return;}
+  var rows=[],miss=[];d.r.forEach(function(r){var a=teamFromName(r[0]);if(!a)return;var pid=findPlayer(a,r[1]);if(!pid)miss.push(r[1]);rows.push([a,r[1],pid,r[2],r[3],r[4]]);});
+  ODDS[game.id]={t:d.t||Date.now(),date:game.date,r:rows};
+  var lim=addDays(usToday(),-2);Object.keys(ODDS).forEach(function(k){if(!ODDS[k].date||ODDS[k].date<lim)delete ODDS[k];});oddsSave();
+  S.day=game.date;S.game=Math.max(0,dayObj(game.date).games.findIndex(function(g){return g.id===game.id;}));S.tab='matchs';
+  FLASH={txt:rows.length+' cotes importées pour '+game.home+' – '+game.away+(miss.length?' · non reconnus : '+miss.join(', '):'')};
+}
+function oddFor(g,pid,k){var o=g&&ODDS[g.id];if(!o)return null;for(var i=0;i<o.r.length;i++){var r=o.r[i];if(r[2]===String(pid)&&r[3]===k&&r[4])return r[4];}return null;}
+function oddsLines(g){var o=ODDS[g.id],out=[];if(!o||started(g))return out;
+  o.r.forEach(function(r){if(!r[2]||r[3]<1||r[3]>S.P.model.maxLine)return;var opp=r[0]===g.home?g.away:g.home,t=teamCtx(r[0],opp,g.date),p=t.players.filter(function(x){return String(x.id)===r[2];})[0];if(!p)return;var L=p.lines[r[3]-1];
+    if(r[4])out.push({p:p,team:r[0],opp:opp,k:r[3],plus:true,odd:r[4],prob:L.p,edge:L.p*r[4]-1,g:g});
+    if(r[5])out.push({p:p,team:r[0],opp:opp,k:r[3],plus:false,odd:r[5],prob:1-L.p,edge:(1-L.p)*r[5]-1,g:g});});
+  return out.sort(function(a,b){return b.edge-a.edge;});}
+function oddsHead(tr,withMatch){[['Joueur'],withMatch?['Match','hide-sm']:null,['Pari'],['Ta cote','num'],['Proba','num'],['Juste','num'],['Avantage','num']].forEach(function(c){if(c)tr.appendChild(el('th',c[1]||null,c[0]));});}
+function oddsRow(x,i,withMatch){var tr=el('tr','click');tr.style.animationDelay=Math.min(i*20,400)+'ms';
+  var td=el('td'),cell=el('div','tcell');cell.appendChild(pAvatar(x.p));var nm=el('div');nm.appendChild(el('b',null,x.p.name));nm.appendChild(el('div','pmeta',x.team+' vs '+x.opp));cell.appendChild(nm);td.appendChild(cell);tr.appendChild(td);
+  if(withMatch)tr.appendChild(el('td','hide-sm',x.g.home+' – '+x.g.away+' · '+fmtT(x.g.start)));
+  tr.appendChild(el('td',null,x.plus?x.k+'+ tirs':'moins de '+x.k));tr.appendChild(el('td','num',x.odd.toFixed(2)));tr.appendChild(el('td','num',pct(x.prob)));
+  tr.appendChild(el('td','num',x.prob>0.001?(1/x.prob).toFixed(2):'—'));var te=el('td','num');if(x.edge>0.2){var w=el('span','warn-i','⚠ ');w.title='Écart très important avec le modèle : vérifie la composition (blessure, changement de ligne, gardien) avant de jouer.';te.appendChild(w);}te.appendChild(el('span','edge '+(x.edge>0?'pos':'neg'),fmtEdge(x.edge)));tr.appendChild(te);
+  tr.addEventListener('click',function(){openSheet(x.p);});return tr;}
+function renderCmp(){var box=$('cmp');box.textContent='';var g=curGame();
+  if(FLASH){box.appendChild(el('div','flash'+(FLASH.err?' err':''),FLASH.txt));FLASH=null;}
+  if(!g||!ODDS[g.id]||started(g))return;var lines=oddsLines(g);if(!lines.length)return;
+  var c=el('div','card cmp'),h=el('div','cmp-h'),t=el('div');t.appendChild(el('h3',null,'💰 Comparateur de cotes'));t.appendChild(el('small',null,'Cotes relevées '+relTime(new Date(ODDS[g.id].t).toISOString())+' · vert = cote au-dessus de la cote juste · ⚠ = écart de plus de 20 %, à vérifier (blessure, ligne, gardien)'));h.appendChild(t);
+  var b=el('button','clr','Effacer');b.addEventListener('click',function(){delete ODDS[g.id];oddsSave();renderCurrent(true);});h.appendChild(b);c.appendChild(h);
+  var tb=el('table','t'),th=el('thead'),hr=el('tr');oddsHead(hr,false);th.appendChild(hr);tb.appendChild(th);var bd=el('tbody');lines.forEach(function(x,i){bd.appendChild(oddsRow(x,i,false));});tb.appendChild(bd);c.appendChild(tb);box.appendChild(c);}
+function renderCmpTop(){var card=$('cmpTopCard'),tb=$('cmpTopBody'),th=$('cmpTopHead');tb.textContent='';th.textContent='';
+  var all=[];games().forEach(function(g){all=all.concat(oddsLines(g));});all=all.filter(function(x){return x.edge>0;}).sort(function(a,b){return b.edge-a.edge;}).slice(0,20);
+  card.classList.toggle('hidden',!all.length);if(!all.length)return;var hr=el('tr');oddsHead(hr,true);th.appendChild(hr);all.forEach(function(x,i){tb.appendChild(oddsRow(x,i,true));});}
 function renderCurrent(keepScroll){
   var y=window.scrollY,g=curGame(),dayUp=games().some(upcoming);
   $('globalCtl').classList.toggle('hidden',['defenses','methode'].indexOf(S.tab)>=0);
   $('hero').classList.toggle('hidden',S.tab!=='matchs');renderSegs();
-  if(S.tab==='matchs'){renderHero();$('spot').classList.toggle('hidden',!dayUp);if(dayUp)renderSpot();renderGames();renderMatchup();renderTeams();}
-  else if(S.tab==='top')renderTop();else if(S.tab==='defenses')renderDef();
+  if(S.tab==='matchs'){renderHero();$('spot').classList.toggle('hidden',!dayUp);if(dayUp)renderSpot();renderGames();renderMatchup();renderCmp();renderTeams();}
+  else if(S.tab==='top'){renderCmpTop();renderTop();}else if(S.tab==='defenses')renderDef();
   if(keepScroll)window.scrollTo(0,y);
 }
 function renderAll(){renderCurrent(true);}
@@ -787,6 +852,7 @@ function pickDay(){var today=usToday(),ds=S.L.days||[],d=ds.filter(function(x){r
 function start(first){
   defBy={};S.P.defenses.forEach(function(d){defBy[d.team]=d;});teamCache={};
   if(first||!S.day){S.day=pickDay();S.game=firstGame();}
+  if(first){oddsLoad();oddsImport();}
   if(S.game>=games().length)S.game=0;setSub();setBacktest();renderDays();renderCurrent(!first);
 }
 function getJSON(u){return fetch(u+'?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();});}
@@ -797,6 +863,7 @@ function load(first){
 }
 function refreshLive(){if(window.__P__||document.hidden||document.body.classList.contains('lock'))return;getJSON('live.json').then(function(l){if(l.updated!==S.L.updated){S.L=l;teamCache={};setSub();renderDays();renderCurrent(true);}}).catch(function(){});}
 load(true);
+window.addEventListener('hashchange',function(){if(!S.P||location.hash.indexOf('#c=')!==0)return;oddsLoad();oddsImport();renderDays();setTab(S.tab);});
 setInterval(function(){if(S.P)setSub();},60000);
 setInterval(refreshLive,2*60000);
 setInterval(function(){if(!window.__P__&&!document.hidden)load(false);},30*60000);
