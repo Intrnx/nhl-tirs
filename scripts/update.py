@@ -40,6 +40,7 @@ LIVE_OUT = os.path.join(DOCS, "live.json")
 MIN_GAMES = 5          # joueurs avec moins de matchs ignores
 MAX_LINE = 6           # lignes calculees : 1+ a 6+
 W_SEASON, W_LAST10 = 0.65, 0.35
+FORM_WEIGHT = 0.7      # modele « forme » du site : part des 10 derniers matchs (controle automatique)
 RATE_LAST10 = 0.0      # part des 10 derniers matchs dans le rythme de tir : 0 = rythme de la saison (meilleur au test)
 TOI_RECENT = 0.6       # temps de jeu attendu = 60 % moyenne des 5 derniers matchs + 40 % saison
 TOI_MIN_SHARE = 0.5    # un match a moins de 50 % du temps de jeu habituel (blessure, exclusion) est ignore
@@ -123,7 +124,7 @@ def nb_sf(k, mu, var):
     return max(0.0, 1 - cdf)
 
 
-def base_expectation(shots, tois=None):
+def base_expectation(shots, tois=None, rate_last10=None):
     """Tirs attendus avant ajustements adversaire/fatigue (listes du plus recent au plus ancien)."""
     n = len(shots)
     ms = sum(shots) / n
@@ -134,7 +135,8 @@ def base_expectation(shots, tois=None):
     season_toi = sum(tois) / n
     rate_s = sum(shots) / sum(tois)
     rate_10 = sum(shots[:10]) / sum(tois[:10])
-    rate = (1 - RATE_LAST10) * rate_s + RATE_LAST10 * rate_10
+    w10 = RATE_LAST10 if rate_last10 is None else rate_last10
+    rate = (1 - w10) * rate_s + w10 * rate_10
     recent = [t for t in tois[:5] if t >= TOI_MIN_SHARE * season_toi] or tois[:5]
     toi_recent = sum(recent) / len(recent)
     toi_exp = TOI_RECENT * toi_recent + (1 - TOI_RECENT) * season_toi
@@ -169,7 +171,7 @@ class Backtest:
 
     def __init__(self):
         self.n = 0
-        self.se = {"base": 0.0, "toi": 0.0}
+        self.se = {"base": 0.0, "toi": 0.0, "forme": 0.0}
 
     def add(self, shots, tois):
         if not tois or any(t is None or t <= 0 for t in tois):
@@ -179,6 +181,8 @@ class Backtest:
             past_s, past_t = s[:i][::-1], t[:i][::-1]
             b, _ = base_expectation(past_s)
             bt, _ = base_expectation(past_s, past_t)
+            bf, _ = base_expectation(past_s, past_t, rate_last10=FORM_WEIGHT)
+            self.se["forme"] += (bf - s[i]) ** 2
             self.se["base"] += (b - s[i]) ** 2
             self.se["toi"] += (bt - s[i]) ** 2
             self.n += 1
@@ -187,7 +191,8 @@ class Backtest:
         if not self.n:
             return None
         return {"games": self.n, "errBase": round(self.se["base"] / self.n, 4),
-                "errToi": round(self.se["toi"] / self.n, 4)}
+                "errToi": round(self.se["toi"] / self.n, 4),
+                "errForme": round(self.se["forme"] / self.n, 4)}
 
 
 # ---------------------------------------------------------------- stats des joueurs
