@@ -1,0 +1,38 @@
+name: Stats des joueurs
+
+# 3 fois par jour : historique de chaque joueur (tirs, temps de jeu), defenses, controle du modele,
+# puis calendrier et resultats.
+on:
+  schedule:
+    - cron: "7 9 * * *"    # 10 h a Paris (hiver)
+    - cron: "7 15 * * *"   # 16 h
+    - cron: "7 21 * * *"   # 22 h
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: donnees-du-site
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Recuperer les stats NHL
+        run: python scripts/update.py --mode full
+      - name: Enregistrer
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/
+          if git diff --cached --quiet; then echo "Pas de changement"; exit 0; fi
+          git commit -m "Stats du $(date -u +%Y-%m-%d\ %H:%M) UTC"
+          git pull --rebase -X theirs origin main || true
+          git push
