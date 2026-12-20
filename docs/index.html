@@ -8,20 +8,20 @@
 <meta name="keywords" content="tirs cadrés NHL, shots on goal NHL, stats joueurs NHL, hockey, séries, probabilités">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#070b10">
-<link rel="canonical" href="https://intrnx.github.io/nhl-tirs/">
+<link rel="canonical" href="./">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:site_name" content="Tirs cadrés NHL">
 <meta property="og:title" content="Tirs cadrés NHL – les stats de chaque joueur, chaque soir">
 <meta property="og:description" content="10 derniers matchs, séries en cours, réussite 1+ à 6+ et défenses du soir. Mis à jour automatiquement.">
-<meta property="og:url" content="https://intrnx.github.io/nhl-tirs/">
-<meta property="og:image" content="https://intrnx.github.io/nhl-tirs/og.png">
+<meta property="og:url" content="./">
+<meta property="og:image" content="og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Tirs cadrés NHL">
 <meta name="twitter:description" content="Les tirs cadrés de chaque joueur NHL, chaque soir.">
-<meta name="twitter:image" content="https://intrnx.github.io/nhl-tirs/og.png">
+<meta name="twitter:image" content="og.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1219'/%3E%3Cellipse cx='32' cy='38' rx='20' ry='8' fill='%23202a36'/%3E%3Crect x='12' y='28' width='40' height='10' fill='%23202a36'/%3E%3Cellipse cx='32' cy='28' rx='20' ry='8' fill='%2338bdf8'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -357,6 +357,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;b
   <div class="controls" id="globalCtl">
     <div class="seg" id="lineSeg"><span class="pill"></span></div>
     <div class="seg" id="posSeg"><span class="pill"></span></div>
+    <div class="seg" id="mkSeg" title="Saison : rythme de tir de toute la saison. Forme : 70 % des 10 derniers matchs, 30 % saison."><span class="pill"></span></div>
   </div>
 
   <section id="v-matchs" class="view">
@@ -418,6 +419,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;b
         <li><b>Probabilité</b> : loi binomiale négative (dispersion tirée de l'historique du joueur), mélangée à 25 % avec la fréquence réelle de la saison.</li>
         <li><b>Cote juste</b> = 1 ÷ probabilité.</li>
       </ul>
+      <p><b>Deux modèles au choix</b> (boutons sous le titre) : <b>Modèle saison</b>, celui décrit ci-dessus ; <b>Modèle forme</b>, où le rythme de tir et la fréquence réelle comptent à 70 % les 10 derniers matchs et à 30 % la saison. Le temps de jeu prévu, l'adversaire et la fatigue sont les mêmes dans les deux. Ton choix est gardé dans ton navigateur.</p>
       <p id="btest" class="hidden"></p>
       <p>Données : API publique de la NHL. Stats des joueurs mises à jour 3 fois par jour ; calendrier, scores et tirs cadrés des matchs terminés ou en cours toutes les 10 minutes environ pendant les matchs. La page se rafraîchit seule. Les compositions et blessures ne sont pas prises en compte : vérifie que le joueur joue.</p>
     </div>
@@ -432,7 +434,9 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;b
 (function(){
 'use strict';
 var TEAMS={ANA:['Anaheim Ducks','#F47A38','#111111'],BOS:['Boston Bruins','#111111','#FFB81C'],BUF:['Buffalo Sabres','#003087','#FFB81C'],CGY:['Calgary Flames','#C8102E','#F1BE48'],CAR:['Carolina Hurricanes','#CC0000','#111111'],CHI:['Chicago Blackhawks','#CF0A2C','#111111'],COL:['Colorado Avalanche','#6F263D','#236192'],CBJ:['Columbus Blue Jackets','#002654','#CE1126'],DAL:['Dallas Stars','#006847','#8F8F8C'],DET:['Detroit Red Wings','#CE1126','#FFFFFF'],EDM:['Edmonton Oilers','#041E42','#FF4C00'],FLA:['Florida Panthers','#C8102E','#041E42'],LAK:['Los Angeles Kings','#111111','#A2AAAD'],MIN:['Minnesota Wild','#154734','#A6192E'],MTL:['Montréal Canadiens','#AF1E2D','#192168'],NSH:['Nashville Predators','#FFB81C','#041E42'],NJD:['New Jersey Devils','#CE1126','#111111'],NYI:['New York Islanders','#00539B','#F47D30'],NYR:['New York Rangers','#0038A8','#CE1126'],OTT:['Ottawa Senators','#C52032','#111111'],PHI:['Philadelphia Flyers','#F74902','#111111'],PIT:['Pittsburgh Penguins','#111111','#FCB514'],SJS:['San Jose Sharks','#006D75','#EA7200'],SEA:['Seattle Kraken','#001628','#99D9D9'],STL:['St. Louis Blues','#002F87','#FCB514'],TBL:['Tampa Bay Lightning','#002868','#FFFFFF'],TOR:['Toronto Maple Leafs','#00205B','#FFFFFF'],UTA:['Utah Mammoth','#6CACE4','#090909'],VAN:['Vancouver Canucks','#00205B','#00843D'],VGK:['Vegas Golden Knights','#333F42','#B4975A'],WSH:['Washington Capitals','#C8102E','#041E42'],WPG:['Winnipeg Jets','#041E42','#AC162C']};
-var S={P:null,L:null,day:null,game:0,line:2,pos:'all',sort:'p',tab:'matchs'};
+var S={P:null,L:null,day:null,game:0,line:2,pos:'all',sort:'p',tab:'matchs',mk:'saison'};
+try{if(localStorage.getItem('modele')==='forme')S.mk='forme';}catch(e){}
+var FORM=0.7; // modèle « Forme » : 70 % des 10 derniers matchs, 30 % saison
 var $=function(id){return document.getElementById(id);};
 var el=function(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;};
 var svgEl=function(t,a){var e=document.createElementNS('http://www.w3.org/2000/svg',t);for(var k in a)e.setAttribute(k,a[k]);return e;};
@@ -464,8 +468,9 @@ function nbSf(k,mu,v){if(k<=0)return 1;if(mu<=0)return 0;var c=0,i;
   var r=mu*mu/(v-mu),p=r/(r+mu);for(i=0;i<k;i++)c+=Math.exp(lgamma(i+r)-lgamma(r)-lgamma(i+1)+r*Math.log(p)+i*Math.log(1-p));return Math.max(0,1-c);}
 var sum=function(a){var s=0;for(var i=0;i<a.length;i++)s+=a[i];return s;};
 function baseExp(s,m,M){var n=s.length,ms=sum(s)/n,l10=s.slice(0,10),m10=sum(l10)/l10.length,info={toiSeason:null,toiRecent:null,toiExp:null,toiRatio:null};
-  if(!m||m.length!==n||m.some(function(t){return !t||t<=0;}))return [M.season*ms+M.last10*m10,info];
-  var sT=sum(m),seasonToi=sT/n,rate=(1-M.rateLast10)*(sum(s)/sT)+M.rateLast10*(sum(l10)/sum(m.slice(0,10)));
+  var f=S.mk==='forme'?FORM:null;
+  if(!m||m.length!==n||m.some(function(t){return !t||t<=0;}))return [f!==null?(1-f)*ms+f*m10:M.season*ms+M.last10*m10,info];
+  var sT=sum(m),seasonToi=sT/n,w10=f!==null?f:M.rateLast10,rate=(1-w10)*(sum(s)/sT)+w10*(sum(l10)/sum(m.slice(0,10)));
   var rec=m.slice(0,5).filter(function(t){return t>=M.toiMinShare*seasonToi;});if(!rec.length)rec=m.slice(0,5);
   var tr=sum(rec)/rec.length,te=M.toiRecent*tr+(1-M.toiRecent)*seasonToi;
   return [rate*te,{toiSeason:Math.round(seasonToi),toiRecent:Math.round(tr),toiExp:Math.round(te),toiRatio:Math.round(tr/seasonToi*1000)/1000}];}
@@ -473,8 +478,8 @@ function model(pl,oppFactor,tired){
   var M=S.P.model,s=pl.s,n=s.length,ms=sum(s)/n,l10=s.slice(0,10),m10=sum(l10)/l10.length,v=0;
   for(var i=0;i<n;i++)v+=(s[i]-ms)*(s[i]-ms);v=n>1?v/(n-1):ms;
   var be=baseExp(s,pl.m,M),mu=be[0]*oppFactor*(tired?M.fatigue:1),ratio=ms>0?Math.max(v/ms,1):1,vv=mu*ratio,lines=[];
-  for(var k=1;k<=M.maxLine;k++){var emp=0,a5=0,a10=0;for(i=0;i<n;i++)if(s[i]>=k){emp++;if(i<5)a5++;if(i<10)a10++;}emp/=n;
-    var p=(1-M.empirical)*nbSf(k,mu,vv)+M.empirical*emp;lines.push({k:k,p:p,fair:p>0.001?1/p:null,l5:a5,l10:a10,season:emp});}
+  for(var k=1;k<=M.maxLine;k++){var emp=0,a5=0,a10=0;for(i=0;i<n;i++)if(s[i]>=k){emp++;if(i<5)a5++;if(i<10)a10++;}emp/=n;var mix=S.mk==='forme'?(1-FORM)*emp+FORM*a10/l10.length:emp;
+    var p=(1-M.empirical)*nbSf(k,mu,vv)+M.empirical*mix;lines.push({k:k,p:p,fair:p>0.001?1/p:null,l5:a5,l10:a10,season:emp});}
   return Object.assign({id:pl.id,name:pl.n,pos:pl.pos,num:pl.num,team:pl.t,shots:s,last10:l10,last10dates:pl.d,last10opp:pl.o,last10toi:pl.m?pl.m.slice(0,10):null,mu:mu,avg:ms,avg10:m10,gp:n,lines:lines},be[1]);
 }
 
@@ -483,7 +488,7 @@ var defBy={},teamCache={};
 function dayObj(d){return (S.L.days||[]).filter(function(x){return x.date===d;})[0]||{date:d,games:[]};}
 function playedOn(team,d){return dayObj(d).games.some(function(g){return g.home===team||g.away===team;});}
 function teamCtx(abbr,opp,date){
-  var key=abbr+'|'+opp+'|'+date;if(teamCache[key])return teamCache[key];
+  var key=S.mk+'|'+abbr+'|'+opp+'|'+date;if(teamCache[key])return teamCache[key];
   var df=defBy[opp]||{shotsAgainst:S.P.league.shotsAgainstAvg,rank:null,factor:1},tired=playedOn(abbr,addDays(date,-1));
   var ids=(S.P.rosters[abbr]||[]),players=[];
   ids.forEach(function(id){var pl=S.P.players[id];if(!pl)return;pl.id=id;players.push(model(pl,df.factor,tired));});
@@ -519,7 +524,8 @@ function seg(id,items,cur,onPick){var box=$(id),pill=box.querySelector('.pill');
   items.forEach(function(it){var b=el('button',it[0]===cur?'on':'',it[1]);b.addEventListener('click',function(){onPick(it[0]);});box.appendChild(b);});
   requestAnimationFrame(function(){var on=box.querySelector('button.on');if(on){pill.style.left=on.offsetLeft+'px';pill.style.width=on.offsetWidth+'px';}});}
 function renderSegs(){seg('lineSeg',[1,2,3,4,5,6].map(function(k){return [k,k+'+'];}),S.line,function(k){S.line=k;renderAll();});
-  seg('posSeg',[['all','Tous'],['F','Attaquants'],['D','Défenseurs']],S.pos,function(v){S.pos=v;renderAll();});}
+  seg('posSeg',[['all','Tous'],['F','Attaquants'],['D','Défenseurs']],S.pos,function(v){S.pos=v;renderAll();});
+  seg('mkSeg',[['saison','Modèle saison'],['forme','Modèle forme']],S.mk,function(v){S.mk=v;try{localStorage.setItem('modele',v);}catch(e){}renderAll();});}
 
 /* ---------- barre des jours ---------- */
 function renderDays(){
@@ -811,7 +817,7 @@ function oddFor(g,pid,k){var o=g&&ODDS[g.id];if(!o)return null;for(var i=0;i<o.r
 function oddsLines(g){var o=ODDS[g.id],out=[];if(!o||started(g))return out;
   o.r.forEach(function(r){if(!r[2]||r[3]<1||r[3]>S.P.model.maxLine)return;var opp=r[0]===g.home?g.away:g.home,t=teamCtx(r[0],opp,g.date),p=t.players.filter(function(x){return String(x.id)===r[2];})[0];if(!p)return;var L=p.lines[r[3]-1];
     if(r[4])out.push({p:p,team:r[0],opp:opp,k:r[3],plus:true,odd:r[4],prob:L.p,edge:L.p*r[4]-1,g:g});
-    if(r[5])out.push({p:p,team:r[0],opp:opp,k:r[3],plus:false,odd:r[5],prob:1-L.p,edge:(1-L.p)*r[5]-1,g:g});});
+});
   return out.sort(function(a,b){return b.edge-a.edge;});}
 function oddsHead(tr,withMatch){[['Joueur'],withMatch?['Match','hide-sm']:null,['Pari'],['Ta cote','num'],['Proba','num'],['Juste','num'],['Avantage','num']].forEach(function(c){if(c)tr.appendChild(el('th',c[1]||null,c[0]));});}
 function oddsRow(x,i,withMatch){var tr=el('tr','click');tr.style.animationDelay=Math.min(i*20,400)+'ms';
@@ -846,7 +852,7 @@ $('sort').addEventListener('change',function(){S.sort=this.value;renderCurrent(t
 
 function relTime(iso){var m=Math.round((Date.now()-new Date(iso))/60000);if(m<1)return 'à l’instant';if(m<60)return 'il y a '+m+' min';var h=Math.round(m/60);return h<24?'il y a '+h+' h':new Date(iso).toLocaleString('fr-FR',Object.assign({day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'},tz));}
 function setSub(){$('sub').textContent='Stats '+relTime(S.P.updated)+' · résultats '+relTime(S.L.updated);}
-function setBacktest(){var b=S.P.backtest,e=$('btest');if(!b){e.classList.add('hidden');return;}var gain=(1-b.errToi/b.errBase)*100;e.textContent='Contrôle automatique sur '+b.games.toLocaleString('fr-FR')+' matchs déjà joués cette saison : erreur moyenne '+b.errBase.toFixed(3)+' sans le temps de jeu, '+b.errToi.toFixed(3)+' avec ('+(gain>=0?'−':'+')+Math.abs(gain).toFixed(1)+' %).';e.classList.remove('hidden');}
+function setBacktest(){var b=S.P.backtest,e=$('btest');if(!b){e.classList.add('hidden');return;}var gain=(1-b.errToi/b.errBase)*100;e.textContent='Contrôle automatique sur '+b.games.toLocaleString('fr-FR')+' matchs déjà joués cette saison : erreur moyenne '+b.errBase.toFixed(3)+' sans le temps de jeu, '+b.errToi.toFixed(3)+' avec ('+(gain>=0?'−':'+')+Math.abs(gain).toFixed(1)+' %)'+(b.errForme?' ; modèle forme (70 % des 10 derniers matchs) : '+b.errForme.toFixed(3)+'. Plus l\'erreur est basse, plus le modèle est fiable.':'.');e.classList.remove('hidden');}
 function pickDay(){var today=usToday(),ds=S.L.days||[],d=ds.filter(function(x){return x.date===today&&x.games.length;})[0];
   if(!d)d=ds.filter(function(x){return x.date>today&&x.games.length;})[0];if(!d)d=ds.filter(function(x){return x.games.length;}).slice(-1)[0];return d?d.date:today;}
 function start(first){
