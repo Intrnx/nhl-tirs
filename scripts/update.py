@@ -40,6 +40,7 @@ LIVE_OUT = os.path.join(DOCS, "live.json")
 MIN_GAMES = 5          # joueurs avec moins de matchs ignores
 MAX_LINE = 6           # lignes calculees : 1+ a 6+
 W_SEASON, W_LAST10 = 0.65, 0.35
+MIX_WEIGHT = 0.3       # modele « mixte » du site
 FORM_WEIGHT = 0.7      # modele « forme » du site : part des 10 derniers matchs (controle automatique)
 RATE_LAST10 = 0.0      # part des 10 derniers matchs dans le rythme de tir : 0 = rythme de la saison (meilleur au test)
 TOI_RECENT = 0.6       # temps de jeu attendu = 60 % moyenne des 5 derniers matchs + 40 % saison
@@ -171,7 +172,7 @@ class Backtest:
 
     def __init__(self):
         self.n = 0
-        self.se = {"base": 0.0, "toi": 0.0, "forme": 0.0}
+        self.se = {"base": 0.0, "toi": 0.0, "forme": 0.0, "mixte": 0.0}
 
     def add(self, shots, tois):
         if not tois or any(t is None or t <= 0 for t in tois):
@@ -183,6 +184,8 @@ class Backtest:
             bt, _ = base_expectation(past_s, past_t)
             bf, _ = base_expectation(past_s, past_t, rate_last10=FORM_WEIGHT)
             self.se["forme"] += (bf - s[i]) ** 2
+            bm, _ = base_expectation(past_s, past_t, rate_last10=MIX_WEIGHT)
+            self.se["mixte"] += (bm - s[i]) ** 2
             self.se["base"] += (b - s[i]) ** 2
             self.se["toi"] += (bt - s[i]) ** 2
             self.n += 1
@@ -192,7 +195,8 @@ class Backtest:
             return None
         return {"games": self.n, "errBase": round(self.se["base"] / self.n, 4),
                 "errToi": round(self.se["toi"] / self.n, 4),
-                "errForme": round(self.se["forme"] / self.n, 4)}
+                "errForme": round(self.se["forme"] / self.n, 4),
+                "errMixte": round(self.se["mixte"] / self.n, 4)}
 
 
 # ---------------------------------------------------------------- stats des joueurs
