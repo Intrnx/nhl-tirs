@@ -387,6 +387,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;b
       <p style="margin:0 0 10px">Les cotes que tu as relevées avec le favori « Comparer », toutes lignes confondues, classées par avantage (probabilité × cote − 1). Positif = la cote est au-dessus de la cote juste.</p>
       <table class="t"><thead id="cmpTopHead"></thead><tbody id="cmpTopBody"></tbody></table>
     </div>
+    <div class="card hidden" id="histCard"></div>
     <div class="card" id="pharesCard">
       <h3>⭐ Le joueur phare de chaque match</h3>
       <p style="margin:0 0 12px">Pour chaque match, le pari tirs cadrés le plus fiable parmi ceux dont la cote juste est entre 1.50 et 2.50. Fiabilité = la plus basse des trois mesures : probabilité du modèle, réussite sur la saison et sur les 10 derniers matchs. <b>À jouer seulement si ta cote est au-dessus de la cote juste.</b></p>
@@ -411,12 +412,12 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;b
     <div class="card">
       <h3>Comment la probabilité est calculée</h3>
       <ul>
-        <li><b>Rythme de tir</b> = tirs cadrés par minute de jeu sur toute la saison.</li>
+        <li><b>Rythme de tir</b> = tirs cadrés par minute de jeu sur toute la saison, complétés par la saison dernière, dont chaque match compte moitié moins. Un bon ou un mauvais début de saison pèse ainsi moins lourd.</li>
         <li><b>Temps de jeu prévu</b> = 60 % moyenne des 5 derniers matchs + 40 % saison (un match écourté par une blessure ou une exclusion est ignoré). Badges ⬆/⬇ quand le temps de jeu récent s'écarte de plus de 8 % de la moyenne.</li>
         <li><b>Projection</b> = rythme de tir × temps de jeu prévu. C'est le temps de jeu qui reflète la forme du moment : testé sur près de 10 000 matchs, c'est plus fiable que les tirs des derniers matchs, qui varient beaucoup par hasard.</li>
         <li><b>Adversaire</b> : multipliée par (tirs concédés par match de l'adversaire sur la saison ÷ moyenne de la ligue).</li>
         <li><b>Fatigue</b> : −5 % si l'équipe a joué la veille.</li>
-        <li><b>Probabilité</b> : loi binomiale négative (dispersion tirée de l'historique du joueur), mélangée à 25 % avec la fréquence réelle de la saison.</li>
+        <li><b>Probabilité</b> : loi binomiale négative (dispersion tirée de l'historique du joueur), mélangée à 25 % avec la fréquence réelle (cette saison et la précédente).</li>
         <li><b>Cote juste</b> = 1 ÷ probabilité.</li>
       </ul>
       <p><b>Trois modèles au choix</b> (boutons sous le titre) : <b>Saison</b>, celui décrit ci-dessus ; <b>Mixte</b>, où le rythme de tir et la fréquence réelle comptent à 30 % les 10 derniers matchs et à 70 % la saison ; <b>Forme</b>, à 70 % les 10 derniers matchs et 30 % la saison. Le temps de jeu prévu, l'adversaire et la fatigue sont les mêmes dans les deux. Ton choix est gardé dans ton navigateur.</p>
@@ -467,18 +468,20 @@ function nbSf(k,mu,v){if(k<=0)return 1;if(mu<=0)return 0;var c=0,i;
   if(v<=mu*1.0001){for(i=0;i<k;i++)c+=Math.exp(-mu+i*Math.log(mu)-lgamma(i+1));return Math.max(0,1-c);}
   var r=mu*mu/(v-mu),p=r/(r+mu);for(i=0;i<k;i++)c+=Math.exp(lgamma(i+r)-lgamma(r)-lgamma(i+1)+r*Math.log(p)+i*Math.log(1-p));return Math.max(0,1-c);}
 var sum=function(a){var s=0;for(var i=0;i<a.length;i++)s+=a[i];return s;};
-function baseExp(s,m,M){var n=s.length,ms=sum(s)/n,l10=s.slice(0,10),m10=sum(l10)/l10.length,info={toiSeason:null,toiRecent:null,toiExp:null,toiRatio:null};
+// pv = saison dernière : [saison, matchs, tirs, tirs², temps de jeu, matchs à 1+ … 6+] ; un match y compte M.prevWeight (0,5)
+function baseExp(s,m,M,pv){var pw=pv?M.prevWeight||0:0;pv=pv||[0,0,0,0,0];var n=s.length,ms=(sum(s)+pw*pv[2])/(n+pw*pv[1]),l10=s.slice(0,10),m10=sum(l10)/l10.length,info={toiSeason:null,toiRecent:null,toiExp:null,toiRatio:null};
   var f=FORMW[S.mk];
   if(!m||m.length!==n||m.some(function(t){return !t||t<=0;}))return [f!==null?(1-f)*ms+f*m10:M.season*ms+M.last10*m10,info];
-  var sT=sum(m),seasonToi=sT/n,w10=f!==null?f:M.rateLast10,rate=(1-w10)*(sum(s)/sT)+w10*(sum(l10)/sum(m.slice(0,10)));
+  var sT=sum(m),seasonToi=sT/n,w10=f!==null?f:M.rateLast10,rate=(1-w10)*((sum(s)+pw*pv[2])/(sT+pw*pv[4]))+w10*(sum(l10)/sum(m.slice(0,10)));
   var rec=m.slice(0,5).filter(function(t){return t>=M.toiMinShare*seasonToi;});if(!rec.length)rec=m.slice(0,5);
   var tr=sum(rec)/rec.length,te=M.toiRecent*tr+(1-M.toiRecent)*seasonToi;
   return [rate*te,{toiSeason:Math.round(seasonToi),toiRecent:Math.round(tr),toiExp:Math.round(te),toiRatio:Math.round(tr/seasonToi*1000)/1000}];}
 function model(pl,oppFactor,tired){
-  var M=S.P.model,s=pl.s,n=s.length,ms=sum(s)/n,l10=s.slice(0,10),m10=sum(l10)/l10.length,v=0;
-  for(var i=0;i<n;i++)v+=(s[i]-ms)*(s[i]-ms);v=n>1?v/(n-1):ms;
-  var be=baseExp(s,pl.m,M),mu=be[0]*oppFactor*(tired?M.fatigue:1),ratio=ms>0?Math.max(v/ms,1):1,vv=mu*ratio,lines=[];
-  for(var k=1;k<=M.maxLine;k++){var emp=0,a5=0,a10=0;for(i=0;i<n;i++)if(s[i]>=k){emp++;if(i<5)a5++;if(i<10)a10++;}emp/=n;var fw=FORMW[S.mk],mix=fw?(1-fw)*emp+fw*a10/l10.length:emp;
+  var M=S.P.model,s=pl.s,n=s.length,ms=sum(s)/n,l10=s.slice(0,10),m10=sum(l10)/l10.length,v=0,i;
+  var pw=pl.p?M.prevWeight||0:0,pv=pl.p||[0,0,0,0,0,0,0,0,0,0,0],w=n+pw*pv[1],wm=(sum(s)+pw*pv[2])/w;
+  for(i=0;i<n;i++)v+=s[i]*s[i];v=w>1?((v+pw*pv[3])/w-wm*wm)*w/(w-1):wm;
+  var be=baseExp(s,pl.m,M,pl.p),mu=be[0]*oppFactor*(tired?M.fatigue:1),ratio=wm>0?Math.max(v/wm,1):1,vv=mu*ratio,lines=[];
+  for(var k=1;k<=M.maxLine;k++){var emp=0,a5=0,a10=0;for(i=0;i<n;i++)if(s[i]>=k){emp++;if(i<5)a5++;if(i<10)a10++;}emp/=n;var fw=FORMW[S.mk],fr=(emp*n+pw*(pv[4+k]||0))/w,mix=fw?(1-fw)*fr+fw*a10/l10.length:fr;
     var p=(1-M.empirical)*nbSf(k,mu,vv)+M.empirical*mix;lines.push({k:k,p:p,fair:p>0.001?1/p:null,l5:a5,l10:a10,season:emp});}
   return Object.assign({id:pl.id,name:pl.n,pos:pl.pos,num:pl.num,team:pl.t,shots:s,last10:l10,last10dates:pl.d,last10opp:pl.o,last10toi:pl.m?pl.m.slice(0,10):null,mu:mu,avg:ms,avg10:m10,gp:n,lines:lines},be[1]);
 }
@@ -827,24 +830,58 @@ function oddsImport(){
   S.day=game.date;S.game=Math.max(0,dayObj(game.date).games.findIndex(function(g){return g.id===game.id;}));S.tab='matchs';
   FLASH={txt:rows.length+' cotes importées pour '+game.home+' – '+game.away+(miss.length?' · non reconnus : '+miss.join(', '):'')};
 }
+/* historique des cotes relevées (gardé dans ce navigateur) : cote et probas figées avant le match, puis résultat.
+   HIST[id du match]={d:date,t:heure du relevé,r:[[joueur,équipe,k,cote,proba du book,[probas saison,mixte,forme],tirs]]}
+   tirs : null = pas encore connu, -1 = n'a pas joué */
+var HIST={};
+function histLoad(){try{HIST=JSON.parse(localStorage.getItem('histo')||'{}')||{};}catch(e){HIST={};}}
+function histSave(){var ks=Object.keys(HIST).sort(function(a,b){return HIST[a].d<HIST[b].d?-1:1;});while(ks.length>300)delete HIST[ks.shift()];try{localStorage.setItem('histo',JSON.stringify(HIST));}catch(e){}}
+// proba du book sans sa marge : possible seulement quand les deux cotes de la ligne sont connues
+function bookP(over,under){return over>1&&under>1?(1/over)/(1/over+1/under):null;}
+function histUpdate(){var ch=false,r3=function(x){return Math.round(x*1000)/1000;};
+  (S.L.days||[]).forEach(function(d){d.games.forEach(function(g){var o=ODDS[g.id],h=HIST[g.id];
+    if(o&&g.state==='FUT'&&Date.now()<Date.parse(g.start)&&(!h||h.t!==o.t)){var rows=[],mk=S.mk;
+      o.r.forEach(function(r){if(!r[2]||!r[4]||r[3]<1||r[3]>S.P.model.maxLine)return;var ps=[];
+        Object.keys(FORMW).forEach(function(m){S.mk=m;var p=teamCtx(r[0],r[0]===g.home?g.away:g.home,g.date).players.filter(function(x){return String(x.id)===r[2];})[0];if(p)ps.push(r3(p.lines[r[3]-1].p));});
+        S.mk=mk;if(ps.length===3){var b=bookP(r[4],r[5]);rows.push([r[2],r[0],r[3],r[4],b&&r3(b),ps,null]);}});
+      if(rows.length){HIST[g.id]={d:g.date,t:o.t,r:rows};ch=true;}}});});
+  Object.keys(HIST).forEach(function(id){var h=HIST[id];if(h.d>usToday())return;var b=S.L.box&&S.L.box[id];
+    h.r.forEach(function(r){if(r[6]!==null)return;var v=null;
+      if(b){v=-1;b.h.concat(b.a).forEach(function(x){if(String(x[0])===r[0])v=x[4];});}
+      else{var pl=S.P.players[r[0]],i=pl&&pl.d?pl.d.indexOf(h.d):-1;if(i>=0)v=pl.s[i];}
+      if(v!==null){r[6]=v;ch=true;}});});
+  if(ch)histSave();}
+function renderHist(){var c=$('histCard'),mi=Object.keys(FORMW).indexOf(S.mk),all=[],wait=0;c.textContent='';
+  Object.keys(HIST).forEach(function(id){HIST[id].r.forEach(function(r){if(r[6]===null)wait++;else if(r[6]>=0)all.push({p:r[5][mi],o:r[3],e:r[5][mi]*r[3]-1,ok:r[6]>=r[2]});});});
+  c.classList.toggle('hidden',!all.length&&!wait);if(!all.length&&!wait)return;
+  c.appendChild(el('h3',null,'📒 Bilan des cotes relevées'));
+  var tx=el('p',null,'Toutes les cotes que tu as relevées avant les matchs, avec le modèle choisi. Gain = résultat en misant 1 € sur chaque cote. Sous 200 cotes, le hasard pèse encore beaucoup.'+(wait?' '+wait+' cotes attendent leur résultat.':''));tx.style.margin='0 0 10px';c.appendChild(tx);
+  if(!all.length)return;
+  var tb=el('table','t'),hr=el('tr'),th=el('thead'),bd=el('tbody');[['Avantage affiché'],['Cotes','num'],['Proba du site','num'],['Réussite réelle','num'],['Gain','num']].forEach(function(x){hr.appendChild(el('th',x[1]||null,x[0]));});th.appendChild(hr);tb.appendChild(th);
+  [['Plus de 20 %',.2,1e9],['0 à 20 %',0,.2],['Négatif',-9,0]].forEach(function(z){var a=all.filter(function(x){return x.e>z[1]&&x.e<=z[2];});if(!a.length)return;
+    var avg=function(l,f){return l.length?sum(l.map(f))/l.length:null;},g=sum(a.map(function(x){return x.ok?x.o-1:-1;})),tr=el('tr');
+    tr.appendChild(el('td',null,z[0]));tr.appendChild(el('td','num',String(a.length)));tr.appendChild(el('td','num',pct(avg(a,function(x){return x.p;}))));
+    tr.appendChild(el('td','num',pct(avg(a,function(x){return x.ok?1:0;}))));var td=el('td','num');td.appendChild(el('span','edge '+(g>0?'pos':'neg'),(g>0?'+':'−')+Math.abs(g).toFixed(1)+' €'));tr.appendChild(td);bd.appendChild(tr);});
+  tb.appendChild(bd);c.appendChild(tb);}
 function oddFor(g,pid,k){var o=g&&ODDS[g.id];if(!o)return null;for(var i=0;i<o.r.length;i++){var r=o.r[i];if(r[2]===String(pid)&&r[3]===k&&r[4])return r[4];}return null;}
 function oddsLines(g){var o=ODDS[g.id],out=[];if(!o||started(g))return out;
   o.r.forEach(function(r){if(!r[2]||r[3]<1||r[3]>S.P.model.maxLine)return;var pl0=S.P.players[r[2]];if(pl0&&!posOk(pl0.pos))return;var opp=r[0]===g.home?g.away:g.home,t=teamCtx(r[0],opp,g.date),p=t.players.filter(function(x){return String(x.id)===r[2];})[0];if(!p)return;var L=p.lines[r[3]-1];
-    if(r[4])out.push({p:p,team:r[0],opp:opp,k:r[3],plus:true,odd:r[4],prob:L.p,edge:L.p*r[4]-1,g:g});
+    if(r[4])out.push({p:p,team:r[0],opp:opp,k:r[3],plus:true,odd:r[4],prob:L.p,book:bookP(r[4],r[5]),edge:L.p*r[4]-1,g:g});
 });
   return out.sort(function(a,b){return b.edge-a.edge;});}
-function oddsHead(tr,withMatch){[['Joueur'],withMatch?['Match','hide-sm']:null,['Pari'],['Ta cote','num'],['Proba','num'],['Juste','num'],['Avantage','num']].forEach(function(c){if(c)tr.appendChild(el('th',c[1]||null,c[0]));});}
+function oddsHead(tr,withMatch){[['Joueur'],withMatch?['Match','hide-sm']:null,['Pari'],['Ta cote','num'],['Proba','num'],['Book','num hide-sm'],['Juste','num'],['Avantage','num']].forEach(function(c){if(c)tr.appendChild(el('th',c[1]||null,c[0]));});}
 function oddsRow(x,i,withMatch){var tr=el('tr','click');tr.style.animationDelay=Math.min(i*20,400)+'ms';
   var td=el('td'),cell=el('div','tcell');cell.appendChild(pAvatar(x.p));var nm=el('div');nm.appendChild(el('b',null,x.p.name));nm.appendChild(el('div','pmeta',x.team+' vs '+x.opp));cell.appendChild(nm);td.appendChild(cell);tr.appendChild(td);
   if(withMatch)tr.appendChild(el('td','hide-sm',x.g.home+' – '+x.g.away+' · '+fmtT(x.g.start)));
   tr.appendChild(el('td',null,x.plus?x.k+'+ tirs':'moins de '+x.k));tr.appendChild(el('td','num',x.odd.toFixed(2)));tr.appendChild(el('td','num',pct(x.prob)));
-  tr.appendChild(el('td','num',x.prob>0.001?(1/x.prob).toFixed(2):'—'));var te=el('td','num');if(x.edge>0.2){var w=el('span','warn-i','⚠ ');w.title='Écart très important avec le modèle : vérifie la composition (blessure, changement de ligne, gardien) avant de jouer.';te.appendChild(w);}te.appendChild(el('span','edge '+(x.edge>0?'pos':'neg'),fmtEdge(x.edge)));tr.appendChild(te);
+  var tk=el('td','num hide-sm',x.book?pct(x.book):'—');tk.title=x.book?'Probabilité du book, une fois sa marge retirée':'Pas de cote « moins de » pour cette ligne : la marge du book est inconnue';tr.appendChild(tk);
+  tr.appendChild(el('td','num',x.prob>0.001?(1/x.prob).toFixed(2):'—'));var te=el('td','num');if(x.edge>0.2||(x.book&&x.prob-x.book>=0.1)){var w=el('span','warn-i','⚠ ');w.title='Écart très important entre le modèle et la cote : vérifie la composition (blessure, changement de ligne, gardien) avant de jouer. Souvent, c’est le modèle qui se trompe.';te.appendChild(w);}te.appendChild(el('span','edge '+(x.edge>0?'pos':'neg'),fmtEdge(x.edge)));tr.appendChild(te);
   tr.addEventListener('click',function(){openSheet(x.p);});return tr;}
 function renderCmp(){var box=$('cmp');box.textContent='';var g=curGame();
   if(FLASH){box.appendChild(el('div','flash'+(FLASH.err?' err':''),FLASH.txt));FLASH=null;}
   if(!g||!ODDS[g.id]||started(g))return;var lines=oddsLines(g);if(!lines.length)return;
-  var c=el('div','card cmp'),h=el('div','cmp-h'),t=el('div');t.appendChild(el('h3',null,'💰 Comparateur de cotes'));t.appendChild(el('small',null,'Cotes relevées '+relTime(new Date(ODDS[g.id].t).toISOString())+' · vert = cote au-dessus de la cote juste · ⚠ = écart de plus de 20 %, à vérifier (blessure, ligne, gardien)'));h.appendChild(t);
-  var b=el('button','clr','Effacer');b.addEventListener('click',function(){delete ODDS[g.id];oddsSave();renderCurrent(true);});h.appendChild(b);c.appendChild(h);
+  var c=el('div','card cmp'),h=el('div','cmp-h'),t=el('div');t.appendChild(el('h3',null,'💰 Comparateur de cotes'));t.appendChild(el('small',null,'Cotes relevées '+relTime(new Date(ODDS[g.id].t).toISOString())+' · vert = cote au-dessus de la cote juste · Book = sa proba sans sa marge · ⚠ = gros écart, à vérifier (blessure, ligne, gardien)'));h.appendChild(t);
+  var b=el('button','clr','Effacer');b.addEventListener('click',function(){delete ODDS[g.id];oddsSave();if(HIST[g.id]&&!started(g)){delete HIST[g.id];histSave();}renderCurrent(true);});h.appendChild(b);c.appendChild(h);
   var tb=el('table','t'),th=el('thead'),hr=el('tr');oddsHead(hr,false);th.appendChild(hr);tb.appendChild(th);var bd=el('tbody');lines.forEach(function(x,i){bd.appendChild(oddsRow(x,i,false));});tb.appendChild(bd);c.appendChild(tb);box.appendChild(c);}
 function renderCmpTop(){var card=$('cmpTopCard'),tb=$('cmpTopBody'),th=$('cmpTopHead');tb.textContent='';th.textContent='';
   var all=[];games().forEach(function(g){all=all.concat(oddsLines(g));});all=all.filter(function(x){return x.edge>0;}).sort(function(a,b){return b.edge-a.edge;}).slice(0,20);
@@ -854,7 +891,7 @@ function renderCurrent(keepScroll){
   $('globalCtl').classList.toggle('hidden',['defenses','methode'].indexOf(S.tab)>=0);
   $('hero').classList.toggle('hidden',S.tab!=='matchs');renderSegs();
   if(S.tab==='matchs'){renderHero();$('spot').classList.toggle('hidden',!dayUp);if(dayUp)renderSpot();renderGames();renderMatchup();renderCmp();renderTeams();}
-  else if(S.tab==='top'){renderCmpTop();renderTop();}else if(S.tab==='defenses')renderDef();
+  else if(S.tab==='top'){renderCmpTop();renderHist();renderTop();}else if(S.tab==='defenses')renderDef();
   if(keepScroll)window.scrollTo(0,y);
 }
 function renderAll(){renderCurrent(true);}
@@ -872,7 +909,8 @@ function pickDay(){var today=usToday(),ds=S.L.days||[],d=ds.filter(function(x){r
 function start(first){
   defBy={};S.P.defenses.forEach(function(d){defBy[d.team]=d;});mergeBox();teamCache={};
   if(first||!S.day){if(!(first&&gameFromHash())){S.day=pickDay();S.game=firstGame();}}else keepGame();
-  if(first){oddsLoad();oddsImport();}
+  if(first){oddsLoad();histLoad();oddsImport();}
+  histUpdate();
   if(S.game>=games().length)S.game=0;S.gid=curGame()?curGame().id:null;setSub();setBacktest();renderDays();renderCurrent(!first);
 }
 function getJSON(u){return fetch(u+'?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();});}
@@ -881,9 +919,9 @@ function load(first){
   Promise.all([getJSON('players.json'),getJSON('live.json')]).then(function(a){var changed=!S.P||a[0].updated!==S.P.updated||a[1].updated!==S.L.updated;S.P=a[0];S.L=a[1];if(first||changed)start(first);})
    .catch(function(){if(first)$('sub').textContent='Données en cours de préparation : reviens dans quelques minutes.';});
 }
-function refreshLive(){if(window.__P__||document.hidden||document.body.classList.contains('lock'))return;getJSON('live.json').then(function(l){if(l.updated!==S.L.updated){S.L=l;mergeBox();teamCache={};keepGame();if(S.game>=games().length)S.game=0;setSub();renderDays();renderCurrent(true);}}).catch(function(){});}
+function refreshLive(){if(window.__P__||document.hidden||document.body.classList.contains('lock'))return;getJSON('live.json').then(function(l){if(l.updated!==S.L.updated){S.L=l;mergeBox();teamCache={};histUpdate();keepGame();if(S.game>=games().length)S.game=0;setSub();renderDays();renderCurrent(true);}}).catch(function(){});}
 load(true);
-window.addEventListener('hashchange',function(){if(!S.P||location.hash.indexOf('#c=')!==0)return;oddsLoad();oddsImport();renderDays();setTab(S.tab);});
+window.addEventListener('hashchange',function(){if(!S.P||location.hash.indexOf('#c=')!==0)return;oddsLoad();histLoad();oddsImport();histUpdate();renderDays();setTab(S.tab);});
 setInterval(function(){if(S.P)setSub();},60000);
 setInterval(refreshLive,2*60000);
 setInterval(function(){if(!window.__P__&&!document.hidden)load(false);},30*60000);
