@@ -496,6 +496,14 @@ function teamCtx(abbr,opp,date){
   return teamCache[key]={opp:opp,tired:tired,oppShotsAgainst:df.shotsAgainst,oppFactor:df.factor,oppRank:df.rank,players:players};
 }
 function games(){return dayObj(S.day).games;}
+/* matchs terminés depuis la dernière mise à jour des stats : on ajoute tout de suite leurs tirs cadrés aux joueurs
+   (les stats complètes ne sont recalculées que 3 fois par jour, à 10 h, 16 h et 22 h) */
+function mergeBox(){if(!S.P||!S.L||!S.L.box)return 0;var mg=S.P._mg||(S.P._mg={}),n=0;
+  (S.L.days||[]).forEach(function(d){d.games.forEach(function(g){var b=S.L.box[g.id];if(!isOver(g)||!b||mg[g.id])return;mg[g.id]=1;
+    [[b.h,g.away],[b.a,g.home]].forEach(function(side){(side[0]||[]).forEach(function(r){var pl=S.P.players[r[0]];
+      if(!pl||!pl.d||(pl.d[0]&&pl.d[0]>=g.date)||r[4]==null)return;
+      pl.s.unshift(r[4]);if(pl.m&&pl.m.length===pl.s.length-1)pl.m.unshift(r[7]||0);pl.d.unshift(g.date);pl.d=pl.d.slice(0,10);if(pl.o){pl.o.unshift(side[1]);pl.o=pl.o.slice(0,10);}n++;});});});});
+  return n;}
 function curGame(){return games()[S.game];}
 function selectGame(i){S.game=i;var g=curGame();S.gid=g?g.id:null;setHash();renderGames();renderMatchup();renderCmp();renderTeams();}
 // le match choisi est gardé dans l'adresse (#m=id) : un rechargement ou un lien partagé rouvre le même match
@@ -862,7 +870,7 @@ function setBacktest(){var b=S.P.backtest,e=$('btest');if(!b){e.classList.add('h
 function pickDay(){var today=usToday(),ds=S.L.days||[],d=ds.filter(function(x){return x.date===today&&x.games.length;})[0];
   if(!d)d=ds.filter(function(x){return x.date>today&&x.games.length;})[0];if(!d)d=ds.filter(function(x){return x.games.length;}).slice(-1)[0];return d?d.date:today;}
 function start(first){
-  defBy={};S.P.defenses.forEach(function(d){defBy[d.team]=d;});teamCache={};
+  defBy={};S.P.defenses.forEach(function(d){defBy[d.team]=d;});mergeBox();teamCache={};
   if(first||!S.day){if(!(first&&gameFromHash())){S.day=pickDay();S.game=firstGame();}}else keepGame();
   if(first){oddsLoad();oddsImport();}
   if(S.game>=games().length)S.game=0;S.gid=curGame()?curGame().id:null;setSub();setBacktest();renderDays();renderCurrent(!first);
@@ -873,7 +881,7 @@ function load(first){
   Promise.all([getJSON('players.json'),getJSON('live.json')]).then(function(a){var changed=!S.P||a[0].updated!==S.P.updated||a[1].updated!==S.L.updated;S.P=a[0];S.L=a[1];if(first||changed)start(first);})
    .catch(function(){if(first)$('sub').textContent='Données en cours de préparation : reviens dans quelques minutes.';});
 }
-function refreshLive(){if(window.__P__||document.hidden||document.body.classList.contains('lock'))return;getJSON('live.json').then(function(l){if(l.updated!==S.L.updated){S.L=l;teamCache={};keepGame();if(S.game>=games().length)S.game=0;setSub();renderDays();renderCurrent(true);}}).catch(function(){});}
+function refreshLive(){if(window.__P__||document.hidden||document.body.classList.contains('lock'))return;getJSON('live.json').then(function(l){if(l.updated!==S.L.updated){S.L=l;mergeBox();teamCache={};keepGame();if(S.game>=games().length)S.game=0;setSub();renderDays();renderCurrent(true);}}).catch(function(){});}
 load(true);
 window.addEventListener('hashchange',function(){if(!S.P||location.hash.indexOf('#c=')!==0)return;oddsLoad();oddsImport();renderDays();setTab(S.tab);});
 setInterval(function(){if(S.P)setSub();},60000);
