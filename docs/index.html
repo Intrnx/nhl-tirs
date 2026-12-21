@@ -497,6 +497,11 @@ function teamCtx(abbr,opp,date){
 }
 function games(){return dayObj(S.day).games;}
 function curGame(){return games()[S.game];}
+function selectGame(i){S.game=i;var g=curGame();S.gid=g?g.id:null;setHash();renderGames();renderMatchup();renderCmp();renderTeams();}
+// le match choisi est gardé dans l'adresse (#m=id) : un rechargement ou un lien partagé rouvre le même match
+function setHash(){if(S.tab!=='matchs'||S.gid==null||window.__P__)return;try{history.replaceState(null,'',location.pathname+location.search+'#m='+S.gid);}catch(e){}}
+function gameFromHash(){var m=/^#m=(\d+)/.exec(location.hash);if(!m)return false;var found=false;(S.L.days||[]).forEach(function(d){d.games.forEach(function(g,i){if(!found&&String(g.id)===m[1]){S.day=d.date;S.game=i;found=true;}});});return found;}
+function keepGame(){if(S.gid==null)return;var i=games().findIndex(function(g){return g.id===S.gid;});if(i>=0)S.game=i;}
 function upcoming(g){return !started(g);}
 function allPlayers(){var out=[];games().forEach(function(g,gi){if(!upcoming(g))return;[g.home,g.away].forEach(function(a){var t=teamCtx(a,a===g.home?g.away:g.home,g.date);t.players.forEach(function(p){out.push({p:p,team:a,t:t,g:g,gi:gi});});});});return out;}
 var streak=function(p,k){var n=0,s=p.shots;for(var i=0;i<s.length;i++){if(s[i]>=k)n++;else break;}return n;};
@@ -565,7 +570,7 @@ function renderGames(){
     var c=el('button','chip'+(i===S.game?' on':''));c.appendChild(teamBadge(g.home,'sm'));
     var t=el('div','t');t.appendChild(el('b',null,started(g)&&g.hs!=null?g.home+' '+g.hs+' – '+g.as+' '+g.away:g.home+' – '+g.away));
     t.appendChild(el('span',isLive(g)?'live':null,stateLabel(g)));c.appendChild(t);c.appendChild(teamBadge(g.away,'sm'));
-    c.addEventListener('click',function(){S.game=i;renderGames();renderMatchup();renderTeams();});box.appendChild(c);});
+    c.addEventListener('click',function(){if(i!==S.game)selectGame(i);});box.appendChild(c);});
   var on=box.querySelector('.chip.on');if(on){var l=on.offsetLeft-box.offsetLeft,r=l+on.offsetWidth;if(l<box.scrollLeft)box.scrollLeft=l-8;else if(r>box.scrollLeft+box.clientWidth)box.scrollLeft=r-box.clientWidth+8;}
   requestAnimationFrame(function(){if(window.updGames)window.updGames();});
 }
@@ -654,7 +659,7 @@ function renderSpot(){
     var who=el('div','who');who.appendChild(pAvatar(p));var t=el('div');t.appendChild(el('div','nm',p.name));t.appendChild(el('div','vs',x.team+' vs '+x.t.opp+' · '+k+'+ tirs'));who.appendChild(t);c.appendChild(who);
     var big=el('div','big'),l=el('div'),b=el('b');l.appendChild(b);l.appendChild(el('small',null,'probabilité · saison '+pct(L.season)));big.appendChild(l);countUp(b,L.p*100,0,' %');
     var m=el('div','mini');p.last10.slice().reverse().forEach(function(s){var i2=el('i',s>=k?'ok':'');i2.style.height=(8+Math.min(s,6)*3)+'px';i2.style.alignSelf='flex-end';m.appendChild(i2);});m.style.alignItems='flex-end';m.style.height='26px';big.appendChild(m);
-    c.appendChild(big);c.addEventListener('click',function(){S.game=x.gi;renderGames();renderMatchup();renderTeams();openSheet(p);});box.appendChild(c);});
+    c.appendChild(big);c.addEventListener('click',function(){selectGame(x.gi);openSheet(p);});box.appendChild(c);});
 }
 
 /* ---------- top du jour ---------- */
@@ -750,7 +755,8 @@ function openSheet(p,ctx){
   var bg=$('sheetBg');bg.classList.remove('hidden');document.body.classList.add('lock');requestAnimationFrame(function(){bg.classList.add('on');sh.classList.add('on');});
 }
 function closeSheet(){var bg=$('sheetBg'),sh=$('sheet');if(!sh.classList.contains('on'))return;bg.classList.remove('on');sh.classList.remove('on');document.body.classList.remove('lock');setTimeout(function(){bg.classList.add('hidden');},320);}
-$('sheetBg').addEventListener('click',closeSheet);document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet();});
+$('sheetBg').addEventListener('click',closeSheet);
+document.addEventListener('keydown',function(e){if(S.tab!=='matchs'||$('sheet').classList.contains('on')||e.altKey||e.ctrlKey||e.metaKey||/input|select|textarea/i.test(document.activeElement.tagName))return;var n=games().length,d=e.key==='ArrowRight'?1:(e.key==='ArrowLeft'?-1:0);if(!d||n<2)return;var i=S.game+d;if(i<0||i>=n)return;e.preventDefault();selectGame(i);});document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet();});
 (function(){var sh=$('sheet'),y0=null;sh.addEventListener('touchstart',function(e){if(sh.scrollTop<=0)y0=e.touches[0].clientY;},{passive:true});sh.addEventListener('touchend',function(e){if(y0!=null&&e.changedTouches[0].clientY-y0>90)closeSheet();y0=null;});})();
 
 /* ---------- bandeau des matchs : flèches, molette, glisser ---------- */
@@ -759,8 +765,8 @@ $('sheetBg').addEventListener('click',closeSheet);document.addEventListener('key
   window.updGames=upd;g.addEventListener('scroll',upd,{passive:true});window.addEventListener('resize',upd);
   $('gPrev').addEventListener('click',function(){g.scrollBy({left:-g.clientWidth*.8,behavior:'smooth'});});$('gNext').addEventListener('click',function(){g.scrollBy({left:g.clientWidth*.8,behavior:'smooth'});});
   g.addEventListener('wheel',function(e){if(g.scrollWidth<=g.clientWidth)return;if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){var b=g.scrollLeft;g.scrollLeft+=e.deltaY;if(g.scrollLeft!==b)e.preventDefault();}},{passive:false});
-  var x0=0,s0=0,down=false;g.addEventListener('pointerdown',function(e){if(e.pointerType!=='mouse')return;down=true;moved=false;x0=e.clientX;s0=g.scrollLeft;});
-  window.addEventListener('pointermove',function(e){if(!down)return;var dx=e.clientX-x0;if(Math.abs(dx)>5){moved=true;g.classList.add('drag');}if(moved)g.scrollLeft=s0-dx;});
+  var x0=0,s0=0,down=false;g.addEventListener('pointerdown',function(e){moved=false;if(e.pointerType!=='mouse'||e.button!==0||g.scrollWidth<=g.clientWidth+4)return;down=true;x0=e.clientX;s0=g.scrollLeft;});
+  window.addEventListener('pointermove',function(e){if(!down)return;var dx=e.clientX-x0;if(!moved&&Math.abs(dx)>14){moved=true;g.classList.add('drag');}if(moved)g.scrollLeft=s0-dx;});
   window.addEventListener('pointerup',function(){down=false;setTimeout(function(){g.classList.remove('drag');},0);});
   g.addEventListener('click',function(e){if(moved){e.stopPropagation();e.preventDefault();moved=false;}},true);})();
 
@@ -836,7 +842,7 @@ function renderCmpTop(){var card=$('cmpTopCard'),tb=$('cmpTopBody'),th=$('cmpTop
   var all=[];games().forEach(function(g){all=all.concat(oddsLines(g));});all=all.filter(function(x){return x.edge>0;}).sort(function(a,b){return b.edge-a.edge;}).slice(0,20);
   card.classList.toggle('hidden',!all.length);if(!all.length)return;var hr=el('tr');oddsHead(hr,true);th.appendChild(hr);all.forEach(function(x,i){tb.appendChild(oddsRow(x,i,true));});}
 function renderCurrent(keepScroll){
-  var y=window.scrollY,g=curGame(),dayUp=games().some(upcoming);
+  var y=window.scrollY;S.gid=curGame()?curGame().id:null;setHash();var g=curGame(),dayUp=games().some(upcoming);
   $('globalCtl').classList.toggle('hidden',['defenses','methode'].indexOf(S.tab)>=0);
   $('hero').classList.toggle('hidden',S.tab!=='matchs');renderSegs();
   if(S.tab==='matchs'){renderHero();$('spot').classList.toggle('hidden',!dayUp);if(dayUp)renderSpot();renderGames();renderMatchup();renderCmp();renderTeams();}
@@ -857,9 +863,9 @@ function pickDay(){var today=usToday(),ds=S.L.days||[],d=ds.filter(function(x){r
   if(!d)d=ds.filter(function(x){return x.date>today&&x.games.length;})[0];if(!d)d=ds.filter(function(x){return x.games.length;}).slice(-1)[0];return d?d.date:today;}
 function start(first){
   defBy={};S.P.defenses.forEach(function(d){defBy[d.team]=d;});teamCache={};
-  if(first||!S.day){S.day=pickDay();S.game=firstGame();}
+  if(first||!S.day){if(!(first&&gameFromHash())){S.day=pickDay();S.game=firstGame();}}else keepGame();
   if(first){oddsLoad();oddsImport();}
-  if(S.game>=games().length)S.game=0;setSub();setBacktest();renderDays();renderCurrent(!first);
+  if(S.game>=games().length)S.game=0;S.gid=curGame()?curGame().id:null;setSub();setBacktest();renderDays();renderCurrent(!first);
 }
 function getJSON(u){return fetch(u+'?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();});}
 function load(first){
@@ -867,7 +873,7 @@ function load(first){
   Promise.all([getJSON('players.json'),getJSON('live.json')]).then(function(a){var changed=!S.P||a[0].updated!==S.P.updated||a[1].updated!==S.L.updated;S.P=a[0];S.L=a[1];if(first||changed)start(first);})
    .catch(function(){if(first)$('sub').textContent='Données en cours de préparation : reviens dans quelques minutes.';});
 }
-function refreshLive(){if(window.__P__||document.hidden||document.body.classList.contains('lock'))return;getJSON('live.json').then(function(l){if(l.updated!==S.L.updated){S.L=l;teamCache={};setSub();renderDays();renderCurrent(true);}}).catch(function(){});}
+function refreshLive(){if(window.__P__||document.hidden||document.body.classList.contains('lock'))return;getJSON('live.json').then(function(l){if(l.updated!==S.L.updated){S.L=l;teamCache={};keepGame();if(S.game>=games().length)S.game=0;setSub();renderDays();renderCurrent(true);}}).catch(function(){});}
 load(true);
 window.addEventListener('hashchange',function(){if(!S.P||location.hash.indexOf('#c=')!==0)return;oddsLoad();oddsImport();renderDays();setTab(S.tab);});
 setInterval(function(){if(S.P)setSub();},60000);
