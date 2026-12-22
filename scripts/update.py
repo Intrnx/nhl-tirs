@@ -14,7 +14,8 @@ Modele (calcule dans la page, a partir de players.json) :
   - ajustement adversaire : tirs concedes par match par l'adversaire / moyenne de la ligue
   - fatigue : -5 % si l'equipe a joue la veille
   - loi binomiale negative (dispersion tiree de l'historique du joueur),
-    melangee a 25 % avec la frequence reelle de la saison
+    melangee avec la frequence reelle de la saison (jusqu'a 25 %)
+  - rythme rapproche de la moyenne du poste (12 matchs moyens ajoutes), contre les probas trop optimistes
 Ce fichier contient aussi le meme modele en Python : il sert au controle automatique (backtest) et aux tests.
 """
 import argparse
@@ -47,6 +48,8 @@ TOI_RECENT = 0.6       # temps de jeu attendu = 60 % moyenne des 5 derniers matc
 TOI_MIN_SHARE = 0.5    # un match a moins de 50 % du temps de jeu habituel (blessure, exclusion) est ignore
 FATIGUE = 0.95
 EMP_WEIGHT = 0.25
+SHRINK = 12            # rythme rapproche de la moyenne du poste, comme si on ajoutait 12 matchs moyens
+EMP_SHRINK = 10        # poids de la frequence reelle : EMP_WEIGHT x n / (n + EMP_SHRINK)
 DAYS_BACK, DAYS_AHEAD = 3, 7
 FINISHED = ("FINAL", "OFF")
 STARTED = ("LIVE", "CRIT", "FINAL", "OFF")
@@ -125,8 +128,9 @@ def nb_sf(k, mu, var):
     return max(0.0, 1 - cdf)
 
 
-def base_expectation(shots, tois=None, rate_last10=None):
-    """Tirs attendus avant ajustements adversaire/fatigue (listes du plus recent au plus ancien)."""
+def base_expectation(shots, tois=None, rate_last10=None, pos_rate=None):
+    """Tirs attendus avant ajustements adversaire/fatigue (listes du plus recent au plus ancien).
+    pos_rate : tirs par seconde moyens du poste (correction du hasard), None = sans correction."""
     n = len(shots)
     ms = sum(shots) / n
     m10 = sum(shots[:10]) / len(shots[:10])
@@ -134,8 +138,10 @@ def base_expectation(shots, tois=None, rate_last10=None):
     if not tois or len(tois) != n or any(t is None or t <= 0 for t in tois):
         return W_SEASON * ms + W_LAST10 * m10, info
     season_toi = sum(tois) / n
-    rate_s = sum(shots) / sum(tois)
-    rate_10 = sum(shots[:10]) / sum(tois[:10])
+    xt = SHRINK * season_toi if pos_rate is not None else 0
+    xs = xt * (pos_rate or 0)
+    rate_s = (sum(shots) + xs) / (sum(tois) + xt)
+    rate_10 = (sum(shots[:10]) + xs) / (sum(tois[:10]) + xt)
     w10 = RATE_LAST10 if rate_last10 is None else rate_last10
     rate = (1 - w10) * rate_s + w10 * rate_10
     recent = [t for t in tois[:5] if t >= TOI_MIN_SHARE * season_toi] or tois[:5]
@@ -146,20 +152,21 @@ def base_expectation(shots, tois=None, rate_last10=None):
     return rate * toi_exp, info
 
 
-def player_model(shots, opp_factor, tired, tois=None):
+def player_model(shots, opp_factor, tired, tois=None, pos_rate=None):
     n = len(shots)
     ms = sum(shots) / n
     last10 = shots[:10]
     m10 = sum(last10) / len(last10)
     var = sum((x - ms) ** 2 for x in shots) / (n - 1) if n > 1 else ms
-    base, toi_info = base_expectation(shots, tois)
+    base, toi_info = base_expectation(shots, tois, pos_rate=pos_rate)
     mu = base * opp_factor * (FATIGUE if tired else 1.0)
     ratio = max(var / ms, 1.0) if ms > 0 else 1.0
     v = mu * ratio
+    ew = EMP_WEIGHT * n / (n + EMP_SHRINK)
     lines = []
     for k in range(1, MAX_LINE + 1):
         emp = sum(x >= k for x in shots) / n
-        p = (1 - EMP_WEIGHT) * nb_sf(k, mu, v) + EMP_WEIGHT * emp
+        p = (1 - ew) * nb_sf(k, mu, v) + ew * emp
         lines.append({"k": k, "p": round(p, 4), "fair": round(1 / p, 2) if p > 0.001 else None,
                       "l5": sum(x >= k for x in shots[:5]), "l10": sum(x >= k for x in last10),
                       "season": round(emp, 3)})
@@ -174,17 +181,17 @@ class Backtest:
         self.n = 0
         self.se = {"base": 0.0, "toi": 0.0, "forme": 0.0, "mixte": 0.0}
 
-    def add(self, shots, tois):
+    def add(self, shots, tois, pos_rate=None):
         if not tois or any(t is None or t <= 0 for t in tois):
             return
         s, t = shots[::-1], tois[::-1]  # ordre chronologique
         for i in range(15, len(s)):
             past_s, past_t = s[:i][::-1], t[:i][::-1]
             b, _ = base_expectation(past_s)
-            bt, _ = base_expectation(past_s, past_t)
-            bf, _ = base_expectation(past_s, past_t, rate_last10=FORM_WEIGHT)
+            bt, _ = base_expectation(past_s, past_t, pos_rate=pos_rate)
+            bf, _ = base_expectation(past_s, past_t, rate_last10=FORM_WEIGHT, pos_rate=pos_rate)
             self.se["forme"] += (bf - s[i]) ** 2
-            bm, _ = base_expectation(past_s, past_t, rate_last10=MIX_WEIGHT)
+            bm, _ = base_expectation(past_s, past_t, rate_last10=MIX_WEIGHT, pos_rate=pos_rate)
             self.se["mixte"] += (bm - s[i]) ** 2
             self.se["base"] += (b - s[i]) ** 2
             self.se["toi"] += (bt - s[i]) ** 2
@@ -228,7 +235,6 @@ def update_players(now):
             tois = [toi_sec(x.get("toi")) for x in log]
             if len(shots) < MIN_GAMES:
                 continue
-            backtest.add(shots, tois)
             players[str(pid)] = {
                 "n": f"{name_of(pl.get('firstName'))} {name_of(pl.get('lastName'))}".strip(),
                 "t": abbr,
@@ -241,6 +247,16 @@ def update_players(now):
             }
             rosters[abbr].append(pid)
         time.sleep(PAUSE)
+
+    # rythme moyen par poste (defenseurs / attaquants), puis controle automatique des modeles
+    tot = {True: [0, 0], False: [0, 0]}
+    for p in players.values():
+        if p["m"]:
+            tot[p["pos"] == "D"][0] += sum(p["s"])
+            tot[p["pos"] == "D"][1] += sum(p["m"])
+    for p in players.values():
+        a, b = tot[p["pos"] == "D"]
+        backtest.add(p["s"], p["m"], a / b if b else None)
 
     data = {
         "updated": now.isoformat(timespec="seconds"),
