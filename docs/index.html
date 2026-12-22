@@ -275,7 +275,11 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;b
 .bar-ctl{position:sticky;top:var(--stick,100px);z-index:15;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px -14px 0;padding:8px 14px;background:rgba(7,11,16,.92);border-bottom:1px solid var(--line)}
 .bar-ctl .sel-m{display:none}
 #sort{margin-left:auto}
-.absent{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;color:#fecaca;background:var(--bad-bg);border:1px solid rgba(248,113,113,.4);white-space:nowrap}
+.absent.back{color:#bbf7d0;background:var(--good-bg);border-color:rgba(34,197,94,.4)}
+  .ludiff{padding:8px 14px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}
+  .ludiff.chg{color:#fde68a;background:rgba(245,158,11,.08)}.ludiff .m{color:#fca5a5}.ludiff .p{color:#86efac}
+  .row.off>*{opacity:.45}.row.off .absent{opacity:1}
+  .absent{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;color:#fecaca;background:var(--bad-bg);border:1px solid rgba(248,113,113,.4);white-space:nowrap}
 .sideseg{display:none}
 .meth summary{cursor:pointer;font:700 15px/1.3 var(--head)}
 .meth[open] summary{margin-bottom:10px}
@@ -628,7 +632,7 @@ header.scrolled{box-shadow:0 14px 34px -18px rgba(0,0,0,.95)}
       </ul>
       <p><b>Trois modèles au choix</b> (dans la barre de réglages) : <b>Saison</b>, celui décrit ci-dessus ; <b>Mixte</b>, où le rythme de tir compte à 30 % les 10 derniers matchs et à 70 % la saison ; <b>Forme</b>, à 70 % les 10 derniers matchs et 30 % la saison. Le temps de jeu prévu, l'adversaire, le domicile et la fatigue sont les mêmes dans les trois. Ton choix est gardé dans ton navigateur.</p>
       <p id="btest" class="hidden"></p>
-      <p>Données : API publique de la NHL. Stats des joueurs mises à jour 3 fois par jour ; calendrier, scores et tirs cadrés des matchs terminés ou en cours toutes les 10 minutes environ pendant les matchs. La page se rafraîchit seule. Les compositions et blessures ne sont pas prises en compte : vérifie que le joueur joue. Le badge « absent » signale un joueur qui n'était pas sur la feuille du dernier match de son équipe.</p>
+      <p>Données : API publique de la NHL. Stats des joueurs mises à jour 3 fois par jour ; calendrier, scores et tirs cadrés des matchs terminés ou en cours toutes les 10 minutes environ pendant les matchs. La page se rafraîchit seule. <b>Compositions du soir</b> : compos probables de NHL.com, puis absents officiels de la NHL peu avant le match. Un joueur annoncé absent passe en bas de la liste de son équipe et sort des classements. Les probabilités des autres joueurs ne changent pas. Une compo probable peut encore bouger : vérifie avant de miser. Le badge « absent » signale un joueur qui n'était pas sur la feuille du dernier match de son équipe.</p>
   </details>
 </main>
 <footer class="wrap">Tirs cadrés NHL · statistiques issues de l'API publique de la NHL · site non officiel, sans lien avec la NHL</footer>
@@ -748,7 +752,23 @@ function games(){return dayObj(S.day).games;}
 function missed(p){var key='abs|'+p.team,ds=teamCache[key];
   if(!ds){var c={};(S.P.rosters[p.team]||[]).forEach(function(id){var pl=S.P.players[id];((pl&&pl.d)||[]).forEach(function(d){c[d]=(c[d]||0)+1;});});ds=teamCache[key]=Object.keys(c).filter(function(d){return c[d]>=6;});}
   var last=p.last10dates&&p.last10dates[0];return last?ds.filter(function(d){return d>last;}).length:0;}
-function absBadge(p){var n=missed(p);if(!n)return null;var b=el('span','absent',n===1?'absent au dernier match':(n<10?'absent des '+n+' derniers matchs':'absent depuis 10 matchs ou +'));b.title='Dernier match joué : '+dayLong(p.last10dates[0])+'. Vérifie qu’il joue avant de miser.';return b;}
+/* compositions du soir (live.json, clé « lu ») : probables (NHL.com) puis officielles (API NHL)
+   état d'un joueur : {s:'out' absent | 'in' aligné, c: officiel, why: raison} ; null = on ne sait pas */
+var INJ={'upper body':'haut du corps','lower body':'bas du corps','illness':'malade','undisclosed':'non précisé','concussion':'commotion','knee':'genou','shoulder':'épaule','hand':'main','wrist':'poignet','ankle':'cheville','foot':'pied','leg':'jambe','back':'dos','neck':'cou','groin':'aine','hip':'hanche','head':'tête','face':'visage','personal':'raison personnelle','lower-body':'bas du corps','upper-body':'haut du corps'};
+function luTeam(g,team){var l=g&&!isOver(g)&&S.L.lu&&S.L.lu[g.id];return l?l[team===g.home?'h':'a']||null:null;}
+function luOf(p,g){g=g||games().filter(function(x){return x.home===p.team||x.away===p.team;})[0];var l=luTeam(g,p.team),id=Number(p.id);if(!l)return null;
+  var j=l.inj.filter(function(x){return x[0]===id;})[0];if(l.in.indexOf(id)>=0)return {s:'in',c:l.c};
+  if(j)return {s:'out',c:l.c,why:'blessé'+(j[1]?' ('+(INJ[j[1].toLowerCase()]||j[1])+')':'')};
+  if(l.out.indexOf(id)>=0)return {s:'out',c:l.c,why:'pas aligné'};
+  return l.in.length>=18&&!l.x?{s:'out',c:l.c,why:'pas dans la compo'}:null;} // composition complète et tous les noms reconnus
+// ce qui a changé entre la compo probable et l'officielle
+function luDiff(l){var nm=function(ids){var o=0,a=[];ids.forEach(function(id){var p=S.P.players[id];if(p)a.push(p.n);else o++;});if(o)a.push(o+' autre'+(o>1?'s':'')+' joueur'+(o>1?'s':''));return a.join(', ');},d=el('div','ludiff'),t=l.t?' (sortie vue à '+fmtT(l.t)+')':'';
+  if(!l.ch[0].length&&!l.ch[1].length){d.textContent='Compo officielle identique à la probable'+t;return d;}
+  d.classList.add('chg');d.appendChild(el('b',null,'Changements par rapport à la compo probable'+t));if(l.ch[1].length)d.appendChild(el('div','m','− '+nm(l.ch[1])));if(l.ch[0].length)d.appendChild(el('div','p','+ '+nm(l.ch[0])));return d;}
+var isOut=function(p,g){var l=luOf(p,g);return !!l&&l.s==='out';};
+function absBadge(p){var lu=luOf(p);if(lu&&lu.s==='out'){var o=el('span','absent',(lu.c?'ne joue pas':'absent probable')+' · '+lu.why);o.title=lu.c?'Liste officielle de la NHL.':'Composition probable publiée par NHL.com. Elle peut encore changer.';return o;}
+  var n=missed(p);if(!n)return null;if(lu){var r=el('span','absent back',lu.c?'de retour':'retour probable');r.title='Absent au dernier match, mais dans la composition '+(lu.c?'officielle':'probable')+'.';return r;}
+var b=el('span','absent',n===1?'absent au dernier match':(n<10?'absent des '+n+' derniers matchs':'absent depuis 10 matchs ou +'));b.title='Dernier match joué : '+dayLong(p.last10dates[0])+'. Vérifie qu’il joue avant de miser.';return b;}
 /* matchs terminés depuis la dernière mise à jour des stats : on ajoute tout de suite leurs tirs cadrés aux joueurs
    (les stats complètes ne sont recalculées que 3 fois par jour, à 10 h, 16 h et 22 h) */
 function mergeBox(){if(!S.P||!S.L||!S.L.box)return 0;var mg=S.P._mg||(S.P._mg={}),n=0;
@@ -764,7 +784,7 @@ function setHash(){if(S.tab!=='matchs'||S.gid==null||window.__P__)return;try{his
 function gameFromHash(){var m=/^#m=(\d+)/.exec(location.hash);if(!m)return false;var found=false;(S.L.days||[]).forEach(function(d){d.games.forEach(function(g,i){if(!found&&String(g.id)===m[1]){S.day=d.date;S.game=i;found=true;}});});return found;}
 function keepGame(){if(S.gid==null)return;var i=games().findIndex(function(g){return g.id===S.gid;});if(i>=0)S.game=i;}
 function upcoming(g){return !started(g);}
-function allPlayers(){var out=[];games().forEach(function(g,gi){if(!upcoming(g))return;[g.home,g.away].forEach(function(a){var t=teamCtx(a,a===g.home?g.away:g.home,g.date);t.players.forEach(function(p){out.push({p:p,team:a,t:t,g:g,gi:gi});});});});return out;}
+function allPlayers(){var out=[];games().forEach(function(g,gi){if(!upcoming(g))return;[g.home,g.away].forEach(function(a){var t=teamCtx(a,a===g.home?g.away:g.home,g.date);t.players.forEach(function(p){if(!isOut(p,g))out.push({p:p,team:a,t:t,g:g,gi:gi});});});});return out;}
 var streak=function(p,k){var n=0,s=p.shots;for(var i=0;i<s.length;i++){if(s[i]>=k)n++;else break;}return n;};
 var posOk=function(pos){return S.pos==='all'||(S.pos==='D'?pos==='D':pos!=='D');};
 
@@ -998,12 +1018,13 @@ function drawTeams(){
   [g.home,g.away].forEach(function(a){
     var t=teamCtx(a,a===g.home?g.away:g.home,g.date);
     var card=el('div','team '+(a===g.home?'sh':'sa')),h=el('div','team-h');h.style.setProperty('--tc',tColor(a));
-    var l=el('div','l');l.appendChild(teamBadge(a));var hn=el('div');hn.appendChild(el('h3',null,tName(a)));hn.appendChild(el('div','pmeta',a===g.home?'Domicile':'Extérieur'));l.appendChild(hn);h.appendChild(l);
-    var bd=el('div','badges');if(t.oppRank)bd.appendChild(el('span',t.oppRank<=10?'badge hot':(t.oppRank>=23?'badge cold':'badge'),'vs '+t.opp+' : '+t.oppShotsAgainst.toFixed(1)+' '+conceded()+'/m · '+t.oppRank+'e/32'));
-    if(t.tired)bd.appendChild(el('span','badge warn','2e match en 2 jours'));h.appendChild(bd);card.appendChild(h);
+    var l=el('div','l');l.appendChild(teamBadge(a));var hn=el('div');hn.appendChild(el('h3',null,tName(a)));var lt=luTeam(g,a);hn.appendChild(el('div','pmeta',(a===g.home?'Domicile':'Extérieur')+(lt&&lt.g?' · gardien probable : '+lt.g:'')));l.appendChild(hn);h.appendChild(l);
+    var bd=el('div','badges');if(lt||g.date===usToday()){var lb=el('span','badge'+(lt?(lt.c?' hot':' warn'):''),(lt?(lt.c?'✓ Compo officielle':'Compo probable'):'Compo pas encore sortie')+(S.L.luAt?' · vérifiée à '+fmtT(S.L.luAt):''));lb.title=lt?(lt.c?'Absents officiels publiés par la NHL.':'Publiée par NHL.com, elle peut encore changer.'):'Les compos probables sortent en général dans l’après-midi ou en début de soirée.';bd.appendChild(lb);}if(t.oppRank)bd.appendChild(el('span',t.oppRank<=10?'badge hot':(t.oppRank>=23?'badge cold':'badge'),'vs '+t.opp+' : '+t.oppShotsAgainst.toFixed(1)+' '+conceded()+'/m · '+t.oppRank+'e/32'));
+    if(t.tired)bd.appendChild(el('span','badge warn','2e match en 2 jours'));h.appendChild(bd);card.appendChild(h);if(lt&&lt.c&&lt.ch)card.appendChild(luDiff(lt));
     var head=el('div','row head');['Joueur','10 derniers matchs','Réussite '+S.line+'+','Proba'].forEach(function(x,i){var d=el('div',null,x);if(i===3)d.style.textAlign='right';head.appendChild(d);});card.appendChild(head);
     var ps=sortPlayers(t.players.filter(function(p){return posOk(p.pos);}),function(p){return p;});
-    if(!ps.length)card.appendChild(el('div','empty','Aucun joueur.'));ps.forEach(function(p,i){card.appendChild(playerRow(p,i));});box.appendChild(card);});
+    if(!ps.length)card.appendChild(el('div','empty','Aucun joueur.'));var outs=ps.filter(function(p){return isOut(p,g);});
+    ps.filter(function(p){return outs.indexOf(p)<0;}).concat(outs).forEach(function(p,i){var r=playerRow(p,i);if(outs.indexOf(p)>=0)r.classList.add('off');card.appendChild(r);});box.appendChild(card);});
 }
 
 function renderSpot(){
@@ -1021,7 +1042,7 @@ function renderSpot(){
 // (la forme pèse très lourd, à la demande de Benjamin). Contrôlé sur 2 472 matchs passés : 5+ dans 14,6 % des cas, 4+ dans 28,3 % ; sans ce poids : 16,0 % et 30,2 %.
 function boomPick(g){var best=null;
   function scan(min5){[g.home,g.away].forEach(function(a){var t=teamCtx(a,a===g.home?g.away:g.home,g.date);t.players.forEach(function(p){
-    if(!posOk(p.pos)||p.gp<15||p.avg<1.8||p.avg>=3.2||p.lines[4].season<min5||missed(p))return;var fo=p.avg10/p.avg,sc=p.lines[4].p*fo*fo;if(!best||sc>best.sc)best={p:p,team:a,t:t,sc:sc,fo:fo};});});}
+    if(!posOk(p.pos)||p.gp<15||p.avg<1.8||p.avg>=3.2||p.lines[4].season<min5||missed(p)||isOut(p,g))return;var fo=p.avg10/p.avg,sc=p.lines[4].p*fo*fo;if(!best||sc>best.sc)best={p:p,team:a,t:t,sc:sc,fo:fo};});});}
   scan(.1);if(!best)scan(0);return best;}
 function renderPhares(){
   var box=$('phares');box.textContent='';var n=0;if(S.mt!=='s'){$('pharesCard').classList.add('hidden');return;} // seulement pour les tirs cadrés
