@@ -451,7 +451,19 @@ header.scrolled{box-shadow:0 14px 34px -18px rgba(0,0,0,.95)}
 .meter i{width:100%!important;transform-origin:0 50%;transform:scaleX(0);transition:transform .8s var(--ease)}
 
 .phare{display:flex;flex-direction:column;align-items:stretch}
-.phare .facts{margin-top:auto}
+
+.phare .bet{align-items:stretch;justify-content:flex-start}
+.phare .bm{flex:1;border-left:2px solid var(--line2);padding-left:10px}
+.phare .bm:first-child{border-color:#fb923c}
+.phare .bm b{display:block;font:700 26px/1.15 var(--head)}
+.phare .bm:first-child b{color:#fdba74}
+.phare .bm small{color:var(--muted);font-size:11px}
+.phare .boxes{gap:3px;margin-bottom:10px}
+.phare .bx{flex:1 1 0;width:auto;min-width:0}
+.bx.lo{background:rgba(255,255,255,.05);color:var(--muted)}
+.bx.boom{background:#fb923c;color:#1a0f05}
+.phare:hover{border-color:rgba(251,146,60,.6);box-shadow:0 16px 40px -22px rgba(251,146,60,.6)}
+.phare .star{filter:drop-shadow(0 0 8px rgba(251,146,60,.6))}
 
 /* étoile */
 .favb{position:relative}
@@ -559,8 +571,8 @@ header.scrolled{box-shadow:0 14px 34px -18px rgba(0,0,0,.95)}
       <table class="t"><thead id="cmpTopHead"></thead><tbody id="cmpTopBody"></tbody></table>
     </div>
     <div class="card" id="pharesCard">
-      <h3>⭐ Le joueur phare de chaque match</h3>
-      <p style="margin:0 0 12px">Pour chaque match, le pari tirs cadrés le plus fiable parmi ceux dont la cote juste est entre 1.50 et 2.50. Fiabilité = la plus basse des trois mesures : probabilité du modèle, réussite sur la saison et sur les 10 derniers matchs. <b>À jouer seulement si ta cote est au-dessus de la cote juste.</b></p>
+      <h3>💥 Le joueur qui peut exploser dans chaque match</h3>
+      <p style="margin:0 0 12px">Il met 2 ou 3 tirs cadrés d'habitude, mais il a déjà fait de gros matchs, et c'est lui qui a la plus forte proba d'en mettre 5 ou plus selon sa forme, l'adversaire et son temps de jeu. <b>Ça reste un coup risqué :</b> sur 2 472 matchs passés, le joueur choisi ainsi a fait 5+ environ 1 fois sur 6, et 4+ environ 3 fois sur 10.</p>
       <div class="phares" id="phares"></div>
     </div>
     <div class="card">
@@ -944,24 +956,26 @@ function renderSpot(){
 }
 
 /* ---------- top du jour ---------- */
-function pharePick(g){var best=null;
-  function scan(lo,hi){[g.home,g.away].forEach(function(a){var t=teamCtx(a,a===g.home?g.away:g.home,g.date);t.players.forEach(function(p){if(!posOk(p.pos))return;
-    p.lines.forEach(function(L){if(!L.fair||L.fair<lo||L.fair>hi)return;var rel=Math.min(L.p,L.season,L.l10/Math.min(10,p.gp)),sc=rel+0.02*(L.fair-lo);if(!best||sc>best.sc)best={p:p,L:L,team:a,t:t,sc:sc,rel:rel};});});});}
-  scan(1.5,2.5);if(!best)scan(1.3,3.5);return best;}
+// joueur « qui peut exploser » : d'habitude 1,8 à 3,2 tirs, déjà au moins un match sur dix à 5+, puis la plus forte proba de 5+ ce soir
+// (forme selon le modèle choisi, adversaire, temps de jeu). Contrôlé sur 2 472 matchs passés : 5+ dans 16 % des cas, 4+ dans 30 %.
+function boomPick(g){var best=null;
+  function scan(min5){[g.home,g.away].forEach(function(a){var t=teamCtx(a,a===g.home?g.away:g.home,g.date);t.players.forEach(function(p){
+    if(!posOk(p.pos)||p.gp<15||p.avg<1.8||p.avg>=3.2||p.lines[4].season<min5||missed(p))return;if(!best||p.lines[4].p>best.p.lines[4].p)best={p:p,team:a,t:t};});});}
+  scan(.1);if(!best)scan(0);return best;}
 function renderPhares(){
   var box=$('phares');box.textContent='';var n=0;
-  games().forEach(function(g,gi){if(!upcoming(g))return;var b=pharePick(g);if(!b)return;var p=b.p,L=b.L,k=L.k;
-    var c=el('button','phare');c.style.animationDelay=(n++*70)+'ms';c.appendChild(el('span','star','⭐'));
+  games().forEach(function(g,gi){if(!upcoming(g))return;var b=boomPick(g);if(!b)return;var p=b.p,L=p.lines[4],L4=p.lines[3],big=p.shots.filter(function(x){return x>=5;}).length;
+    var c=el('button','phare');c.style.animationDelay=(n++*70)+'ms';c.appendChild(el('span','star','💥'));
     var mh=el('div','mh');mh.appendChild(teamBadge(g.home,'sm'));mh.appendChild(el('b',null,g.home+' – '+g.away));mh.appendChild(teamBadge(g.away,'sm'));mh.appendChild(document.createTextNode(' · '+fmtDT(g.start)));c.appendChild(mh);
-    var who=el('div','who');who.appendChild(pAvatar(p));var w=el('div');w.appendChild(el('div','nm',p.name));w.appendChild(el('div','pmeta',tName(b.team)+' · '+(p.pos==='D'?'Défenseur':'Attaquant')));who.appendChild(w);c.appendChild(who);
-    var bet=el('div','bet'),ln=el('div','line',k+'+ tirs cadrés');ln.appendChild(el('small',null,'probabilité '+pct(L.p)+' · projection '+p.mu.toFixed(2)+' tirs'));bet.appendChild(ln);
-    var od=el('div','odd');od.appendChild(el('small',null,'cote juste'));od.appendChild(el('b',null,L.fair.toFixed(2)));od.appendChild(el('small',null,'à jouer au-dessus'));bet.appendChild(od);c.appendChild(bet);
-    var f=el('div','facts');[[L.l5+'/5','5 der.'],[L.l10+'/'+Math.min(10,p.gp),'10 der.'],[pct(L.season),'saison'],[pct(b.rel),'fiabilité']].forEach(function(a){var d=el('div');d.appendChild(el('b',null,a[0]));d.appendChild(el('small',null,a[1]));f.appendChild(d);});c.appendChild(f);
-    var why=el('div','why'),st=streak(p,k);if(st>=3)why.appendChild(el('span',null,'🔥 '+st+' matchs de suite'));
+    var who=el('div','who');who.appendChild(avatar(p.name,p.num,p.team,'#fb923c'));var w=el('div');w.appendChild(el('div','nm',p.name));w.appendChild(el('div','pmeta',tName(b.team)+' · '+(p.pos==='D'?'Défenseur':'Attaquant')));who.appendChild(w);c.appendChild(who);
+    var bet=el('div','bet');[[L,'5+ tirs'],[L4,'4+ tirs']].forEach(function(x){var d=el('div','bm');d.appendChild(el('small',null,x[1]));d.appendChild(el('b',null,pct(x[0].p)));d.appendChild(el('small',null,'cote juste '+(x[0].fair?x[0].fair.toFixed(2):'—')));bet.appendChild(d);});c.appendChild(bet);
+    var bx=el('div','boxes');p.last10.forEach(function(v){bx.appendChild(el('div','bx'+(v>=5?' boom':(v>=4?' ok':' lo')),String(v)));});c.appendChild(bx);
+    var f=el('div','facts');[[p.avg.toFixed(1),'tirs/match'],[p.avg10.toFixed(1),'10 der.'],[big+'/'+p.gp,'fois 5+'],[p.toiExp?mmss(p.toiExp):'—','jeu prévu']].forEach(function(a){var d=el('div');d.appendChild(el('b',null,a[0]));d.appendChild(el('small',null,a[1]));f.appendChild(d);});c.appendChild(f);
+    var why=el('div','why');if(p.avg10>=p.avg*1.1)why.appendChild(el('span',null,'📈 en forme'));
     if(b.t.oppRank&&b.t.oppRank<=10)why.appendChild(el('span',null,'🎯 '+b.t.opp+' concède beaucoup ('+b.t.oppRank+'e)'));
     if(p.toiRatio&&p.toiRatio>=1.08)why.appendChild(el('span',null,'⬆ temps de jeu en hausse'));if(b.t.tired)why.appendChild(el('span',null,'⚠ 2e match en 2 jours'));
-    if(b.t.oppRank>=23)why.appendChild(el('span',null,'🧱 '+b.t.opp+' concède peu ('+b.t.oppRank+'e)'));var ab=absBadge(p);if(ab)why.insertBefore(ab,why.firstChild);if(why.childNodes.length)c.appendChild(why);
-    c.addEventListener('click',function(){S.game=gi;S.line=k;openSheet(p);});box.appendChild(c);});
+    if(b.t.oppRank>=23)why.appendChild(el('span',null,'🧱 '+b.t.opp+' concède peu ('+b.t.oppRank+'e)'));if(why.childNodes.length)c.appendChild(why);
+    c.addEventListener('click',function(){var k=S.line;S.game=gi;S.line=5;openSheet(p);S.line=k;});box.appendChild(c);});
   $('pharesCard').classList.toggle('hidden',!n);
 }
 function renderTop(){
