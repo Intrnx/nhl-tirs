@@ -9,13 +9,10 @@ Deux modes :
 Source : API publique de la NHL (api-web.nhle.com). Aucune dependance externe.
 
 Modele (calcule dans la page, a partir de players.json) :
-  - rythme de tir de la saison (tirs cadres par minute) x temps de jeu attendu
-    (60 % moyenne des 5 derniers matchs, 40 % saison) ; sans temps de jeu : 65 % saison, 35 % 10 derniers
-  - ajustement adversaire : tirs concedes par match par l'adversaire / moyenne de la ligue
-  - fatigue : -5 % si l'equipe a joue la veille
-  - loi binomiale negative (dispersion tiree de l'historique du joueur),
-    melangee avec la frequence reelle de la saison (jusqu'a 25 %)
-  - rythme rapproche de la moyenne du poste (12 matchs moyens ajoutes), contre les probas trop optimistes
+  - rythme de tir de la saison (tirs cadres par minute, matchs recents un peu plus lourds), rapproche de celui
+    des joueurs du meme poste avec un temps de jeu semblable, x temps de jeu attendu
+  - ajustements : adversaire, domicile ou exterieur, equipe qui a joue la veille
+  - loi binomiale negative ; tous les reglages sont dans CF
 Ce fichier contient aussi le meme modele en Python : il sert au controle automatique (backtest) et aux tests.
 """
 import argparse
@@ -48,8 +45,9 @@ TOI_RECENT = 0.6       # temps de jeu attendu = 60 % moyenne des 5 derniers matc
 TOI_MIN_SHARE = 0.5    # un match a moins de 50 % du temps de jeu habituel (blessure, exclusion) est ignore
 FATIGUE = 0.95
 EMP_WEIGHT = 0.25
-SHRINK = 12            # rythme rapproche de la moyenne du poste, comme si on ajoutait 12 matchs moyens
-EMP_SHRINK = 10        # poids de la frequence reelle : EMP_WEIGHT x n / (n + EMP_SHRINK)
+# reglages trouves sur 2024-25 et 2025-26, controles sur 2026-27 (memes valeurs dans docs/index.html, voir CF)
+CF = {"c": -0.012, "K": 8.7, "bF": 0.27, "bD": 0.35, "HL": 60, "HT": 3, "al": 0.77, "be": 1.09,
+      "go": 0.82, "Ko": 6.4, "h": 0.016, "f": -0.025, "R": 1.104}
 DAYS_BACK, DAYS_AHEAD = 3, 7
 FINISHED = ("FINAL", "OFF")
 STARTED = ("LIVE", "CRIT", "FINAL", "OFF")
@@ -128,9 +126,9 @@ def nb_sf(k, mu, var):
     return max(0.0, 1 - cdf)
 
 
-def base_expectation(shots, tois=None, rate_last10=None, pos_rate=None):
+def base_expectation(shots, tois=None, rate_last10=None, pos_rate=None, pos=None):
     """Tirs attendus avant ajustements adversaire/fatigue (listes du plus recent au plus ancien).
-    pos_rate : tirs par seconde moyens du poste (correction du hasard), None = sans correction."""
+    pos_rate : tirs par seconde moyens du poste ; None = ancien calcul simple (reference du controle)."""
     n = len(shots)
     ms = sum(shots) / n
     m10 = sum(shots[:10]) / len(shots[:10])
@@ -138,35 +136,42 @@ def base_expectation(shots, tois=None, rate_last10=None, pos_rate=None):
     if not tois or len(tois) != n or any(t is None or t <= 0 for t in tois):
         return W_SEASON * ms + W_LAST10 * m10, info
     season_toi = sum(tois) / n
-    xt = SHRINK * season_toi if pos_rate is not None else 0
-    xs = xt * (pos_rate or 0)
-    rate_s = (sum(shots) + xs) / (sum(tois) + xt)
-    rate_10 = (sum(shots[:10]) + xs) / (sum(tois[:10]) + xt)
+    rate_s = sum(shots) / sum(tois)
+    rate_10 = sum(shots[:10]) / sum(tois[:10])
     w10 = RATE_LAST10 if rate_last10 is None else rate_last10
     rate = (1 - w10) * rate_s + w10 * rate_10
     recent = [t for t in tois[:5] if t >= TOI_MIN_SHARE * season_toi] or tois[:5]
     toi_recent = sum(recent) / len(recent)
     toi_exp = TOI_RECENT * toi_recent + (1 - TOI_RECENT) * season_toi
+    if pos_rate is not None:
+        gs = [0.5 ** (i / CF["HL"]) for i in range(n)]
+        xt = CF["K"] * season_toi
+        xs = xt * pos_rate * (season_toi / 1000) ** (CF["bD"] if pos == "D" else CF["bF"])
+        r_s = (sum(g * x for g, x in zip(gs, shots)) + xs) / (sum(g * t for g, t in zip(gs, tois)) + xt)
+        r_10 = (sum(shots[:10]) + xs) / (sum(tois[:10]) + xt)
+        near = [(0.5 ** (i / CF["HT"]), t) for i, t in enumerate(tois) if t >= TOI_MIN_SHARE * season_toi]
+        t_near = sum(g * t for g, t in near) / sum(g for g, _ in near)
+        rate = math.exp(CF["c"]) * ((1 - w10) * r_s + w10 * r_10)
+        toi_exp = season_toi * (CF["al"] * t_near / season_toi + 1 - CF["al"]) ** CF["be"]
     info = {"toiSeason": round(season_toi), "toiRecent": round(toi_recent),
             "toiExp": round(toi_exp), "toiRatio": round(toi_recent / season_toi, 3)}
     return rate * toi_exp, info
 
 
-def player_model(shots, opp_factor, tired, tois=None, pos_rate=None):
+def player_model(shots, opp_factor, tired, tois=None, pos_rate=None, pos=None, home=None, gp=35):
     n = len(shots)
     ms = sum(shots) / n
     last10 = shots[:10]
     m10 = sum(last10) / len(last10)
-    var = sum((x - ms) ** 2 for x in shots) / (n - 1) if n > 1 else ms
-    base, toi_info = base_expectation(shots, tois, pos_rate=pos_rate)
-    mu = base * opp_factor * (FATIGUE if tired else 1.0)
-    ratio = max(var / ms, 1.0) if ms > 0 else 1.0
-    v = mu * ratio
-    ew = EMP_WEIGHT * n / (n + EMP_SHRINK)
+    base, toi_info = base_expectation(shots, tois, pos_rate=pos_rate, pos=pos)
+    opp = (1 + (opp_factor - 1) * gp / (gp + CF["Ko"])) ** CF["go"]
+    side = 0 if home is None else (CF["h"] if home else -CF["h"])
+    mu = base * opp * math.exp(side + (CF["f"] if tired else 0))
+    v = mu * CF["R"]
     lines = []
     for k in range(1, MAX_LINE + 1):
         emp = sum(x >= k for x in shots) / n
-        p = (1 - ew) * nb_sf(k, mu, v) + ew * emp
+        p = nb_sf(k, mu, v)
         lines.append({"k": k, "p": round(p, 4), "fair": round(1 / p, 2) if p > 0.001 else None,
                       "l5": sum(x >= k for x in shots[:5]), "l10": sum(x >= k for x in last10),
                       "season": round(emp, 3)})
@@ -181,17 +186,17 @@ class Backtest:
         self.n = 0
         self.se = {"base": 0.0, "toi": 0.0, "forme": 0.0, "mixte": 0.0}
 
-    def add(self, shots, tois, pos_rate=None):
+    def add(self, shots, tois, pos_rate=None, pos=None):
         if not tois or any(t is None or t <= 0 for t in tois):
             return
         s, t = shots[::-1], tois[::-1]  # ordre chronologique
         for i in range(15, len(s)):
             past_s, past_t = s[:i][::-1], t[:i][::-1]
             b, _ = base_expectation(past_s)
-            bt, _ = base_expectation(past_s, past_t, pos_rate=pos_rate)
-            bf, _ = base_expectation(past_s, past_t, rate_last10=FORM_WEIGHT, pos_rate=pos_rate)
+            bt, _ = base_expectation(past_s, past_t, pos_rate=pos_rate, pos=pos)
+            bf, _ = base_expectation(past_s, past_t, rate_last10=FORM_WEIGHT, pos_rate=pos_rate, pos=pos)
             self.se["forme"] += (bf - s[i]) ** 2
-            bm, _ = base_expectation(past_s, past_t, rate_last10=MIX_WEIGHT, pos_rate=pos_rate)
+            bm, _ = base_expectation(past_s, past_t, rate_last10=MIX_WEIGHT, pos_rate=pos_rate, pos=pos)
             self.se["mixte"] += (bm - s[i]) ** 2
             self.se["base"] += (b - s[i]) ** 2
             self.se["toi"] += (bt - s[i]) ** 2
@@ -210,6 +215,7 @@ class Backtest:
 def update_players(now):
     standings = fetch("/standings/now")["standings"]
     teams = {t["teamAbbrev"]["default"]: t for t in standings}
+    season = standings[0].get("seasonId") if standings else None
     sa = {}
     for abbr, t in teams.items():
         cs = fetch(f"/club-stats/{abbr}/now")
@@ -226,7 +232,9 @@ def update_players(now):
         for pl in roster.get("forwards", []) + roster.get("defensemen", []):
             pid = pl["id"]
             try:
-                log = fetch(f"/player/{pid}/game-log/now").get("gameLog", [])
+                rep = fetch(f"/player/{pid}/game-log/now")
+                # un joueur qui n'a pas encore joue cette saison renvoie la saison derniere : on l'ignore
+                log = rep.get("gameLog", []) if not season or rep.get("seasonId") == season else []
             except RuntimeError as e:
                 print(e, file=sys.stderr)
                 continue
@@ -256,7 +264,7 @@ def update_players(now):
             tot[p["pos"] == "D"][1] += sum(p["m"])
     for p in players.values():
         a, b = tot[p["pos"] == "D"]
-        backtest.add(p["s"], p["m"], a / b if b else None)
+        backtest.add(p["s"], p["m"], a / b if b else None, p["pos"])
 
     data = {
         "updated": now.isoformat(timespec="seconds"),
