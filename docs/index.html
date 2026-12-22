@@ -68,24 +68,21 @@ header{position:sticky;top:0;z-index:20;background:rgba(7,11,16,.72);backdrop-fi
 @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
 /* hero */
-.hero{margin:18px 0 6px;display:grid;gap:14px}
-.hero h2{font:700 26px/1.15 var(--head);margin:0;letter-spacing:-.02em}
+.hero{margin:8px 0 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}
+.hero h2{font:700 19px/1.2 var(--head);margin:0;letter-spacing:-.02em}
 .hero h2 span{color:var(--accent)}
 .hero p{margin:4px 0 0;color:var(--muted)}
-.stats{display:flex;gap:10px;flex-wrap:wrap}
-.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-width:92px}
-.stat b{display:block;font:700 20px/1.1 var(--head)}
-.stat small{color:var(--muted);font-size:11px}
-.spot{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0 4px}
-.spot-card{position:relative;overflow:hidden;text-align:left;background:linear-gradient(160deg,rgba(22,32,43,.95),rgba(13,19,26,.95));border:1px solid var(--line2);border-radius:var(--r);padding:14px;transition:transform .2s,box-shadow .2s,border-color .2s;animation:rise .45s ease both}
+.stats{color:var(--muted);font-size:12px}
+.spot{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 0}
+.spot-card{position:relative;overflow:hidden;text-align:left;background:linear-gradient(160deg,rgba(22,32,43,.95),rgba(13,19,26,.95));border:1px solid var(--line2);border-radius:var(--r);padding:10px 12px;transition:transform .2s,box-shadow .2s,border-color .2s;animation:rise .45s ease both}
 .spot-card:hover{transform:translateY(-3px);border-color:rgba(56,189,248,.5);box-shadow:0 16px 40px -20px rgba(56,189,248,.55)}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 .spot-card .rank{position:absolute;right:12px;top:8px;font:700 44px/1 var(--head);color:rgba(255,255,255,.05)}
 .spot-card .who{display:flex;gap:10px;align-items:center}
 .spot-card .nm{font-weight:700}
 .spot-card .vs{font-size:12px;color:var(--muted)}
-.spot-card .big{display:flex;align-items:flex-end;justify-content:space-between;margin-top:12px}
-.spot-card .big b{font:700 30px/1 var(--head)}
+.spot-card .big{display:flex;align-items:flex-end;justify-content:space-between;margin-top:6px}
+.spot-card .big b{font:700 22px/1 var(--head)}
 .spot-card .big small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
 .mini{display:flex;gap:3px}
 .mini i{width:9px;height:22px;border-radius:3px;background:var(--bad-bg)}
@@ -142,7 +139,7 @@ select{background:var(--panel);border:1px solid var(--line);border-radius:12px;p
 .av:after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid var(--ring,#38bdf8);opacity:.8}
 
 /* affiche du match */
-.matchup{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;background:linear-gradient(135deg,rgba(22,32,43,.9),rgba(12,18,25,.9));border:1px solid var(--line2);border-radius:var(--r);padding:16px;margin:6px 0 14px;position:relative;overflow:hidden}
+.matchup{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;background:linear-gradient(135deg,rgba(22,32,43,.9),rgba(12,18,25,.9));border:1px solid var(--line2);border-radius:var(--r);padding:11px 14px;margin:4px 0 12px;position:relative;overflow:hidden}
 .matchup:before{content:"";position:absolute;left:50%;top:0;bottom:0;width:3px;background:rgba(200,40,60,.35);transform:translateX(-50%)}
 .matchup:after{content:"";position:absolute;left:50%;top:50%;width:120px;height:120px;border:2px solid rgba(56,120,190,.25);border-radius:50%;transform:translate(-50%,-50%)}
 .side{display:flex;align-items:center;gap:12px;position:relative;z-index:1}
@@ -234,7 +231,7 @@ table.t tbody tr.click:hover{background:rgba(56,189,248,.06)}
 .phare .facts b{display:block;font-size:14px}
 .phare .facts small{color:var(--muted);font-size:10px}
 .phare .why{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.phare .why span{font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--line2);color:#c8d3df}
+.phare .why span:not(.absent){font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--line2);color:#c8d3df}
 .phare .star{position:absolute;right:12px;top:10px;font-size:18px;filter:drop-shadow(0 0 8px rgba(250,204,21,.6))}
 .hidden{display:none!important}
 footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;border-top:1px solid var(--line);margin-top:30px}
@@ -260,8 +257,6 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;b
   .sub{font-size:11px}
   .gsearch{width:46vw}
   .qres{right:-6px}
-  .spot{grid-template-columns:1fr;gap:10px}
-  .spot-card:nth-child(n+2){padding:11px 14px}
   .row{grid-template-columns:1fr 64px;grid-template-areas:"n o" "b b" "r r";gap:8px}
   .row.head{display:none}
   .c-n{grid-area:n}.c-b{grid-area:b}.c-r{grid-area:r}.c-o{grid-area:o}
@@ -271,10 +266,58 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;b
   .matchup{padding:14px 10px}
   .side{gap:8px}.side .nm{font-size:14px}
   .tb.lg{width:44px;height:44px;flex-basis:44px;font-size:13px}
-  .hero h2{font-size:22px}
+  .hero h2{font-size:17px}
   .sheet table.t th,.sheet table.t td{padding:8px 5px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* barre de réglages, visible en permanence */
+.bar-ctl{position:sticky;top:var(--stick,100px);z-index:15;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px -14px 0;padding:8px 14px;background:rgba(7,11,16,.92);border-bottom:1px solid var(--line)}
+.bar-ctl .sel-m{display:none}
+#sort{margin-left:auto}
+.absent{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;color:#fecaca;background:var(--bad-bg);border:1px solid rgba(248,113,113,.4);white-space:nowrap}
+.sideseg{display:none}
+.meth summary{cursor:pointer;font:700 15px/1.3 var(--head)}
+.meth[open] summary{margin-bottom:10px}
+@media (max-width:760px){
+  header{top:var(--htop,0px)}
+  .bar-ctl{gap:6px}
+  .bar-ctl .seg{display:none}
+  .bar-ctl #lineSeg{display:flex;flex:1 0 100%}
+  #lineSeg button{flex:1;padding:6px 0}
+  .bar-ctl select,.bar-ctl .sel-m{display:block;flex:1 1 0;min-width:0;margin:0;padding:6px 4px;font-size:16px}
+  .bar-ctl #mkSel{flex-grow:1.2}
+  .spot{display:flex;overflow-x:auto;scrollbar-width:none}
+  .spot::-webkit-scrollbar{display:none}
+  .spot-card{flex:0 0 auto;display:flex;align-items:center;gap:14px}
+  .spot-card .big{margin:0}
+  .spot-card .big small,.spot-card .mini,.spot-card .rank{display:none}
+  .sideseg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}
+  .sideseg button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;color:var(--muted);font-weight:700}
+  .sideseg button.on{border-color:var(--accent);color:var(--text);background:rgba(56,189,248,.12)}
+  #teams[data-side=h] .sa,#teams[data-side=a] .sh{display:none}
+}
+
+/* favoris */
+.favs{margin:14px 0 4px}
+.favs h3{margin:0 0 8px;font:700 15px/1.2 var(--head)}
+.favgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.fav{display:flex;align-items:center;gap:4px;background:var(--panel);border:1px solid rgba(250,204,21,.28);border-radius:14px;padding:8px 6px 8px 10px}
+.fav:hover{border-color:rgba(250,204,21,.6)}
+.fav .pbtn{flex:1;min-width:0}
+.fav .nfo{min-width:0;flex:1}
+.fav .fv{text-align:right;font:700 18px/1.1 var(--head);white-space:nowrap}
+.fav .fv small{display:block;font:500 10.5px/1.3 Inter,sans-serif;color:var(--muted)}
+.favoff{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:12px;color:var(--muted)}
+.favoff button{background:var(--panel);border:1px solid var(--line2);border-radius:999px;padding:4px 10px;color:#c8d3df}
+.favb{flex:0 0 36px;width:36px;height:36px;padding:0;display:grid;place-items:center;background:none;border:0;border-radius:50%;color:var(--muted);transition:color .2s,background .2s}
+.favb:hover{background:rgba(250,204,21,.12);color:#facc15}
+.favb svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.favb.on{color:#facc15}
+.favb.on svg{fill:currentColor}
+.row .c-n,.res-row .c-n{display:flex;align-items:center;gap:4px;min-width:0}
+.row .c-n .pbtn,.res-row .c-n .pbtn{flex:1;min-width:0}
+.sh-h .favb{margin-left:auto}
 
 /* barre des jours */
 .days{display:flex;gap:6px;overflow-x:auto;padding:12px 2px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
@@ -303,6 +346,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;b
 .livebadge{display:inline-flex;align-items:center;gap:6px;color:var(--bad);font-weight:700}
 .livebadge:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--bad);animation:pulse 1.6s infinite}
 .cmp .cmp-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.cmp-b{display:flex;gap:6px}
 .cmp .cmp-h small{color:var(--muted)}
 .cmp .clr{background:none;border:1px solid var(--line2);color:var(--muted);border-radius:999px;padding:4px 11px;font:inherit;font-size:12px;cursor:pointer}
 .cmp .clr:hover{color:var(--text)}
@@ -339,7 +383,6 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;b
       <button class="tab on" data-tab="matchs">Matchs</button>
       <button class="tab" data-tab="top">Top du jour</button>
       <button class="tab" data-tab="defenses">Défenses</button>
-      <button class="tab" data-tab="methode">Méthode</button>
     </nav>
   </div>
 </header>
@@ -347,38 +390,31 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;b
 <main class="wrap">
   <nav class="days" id="days" aria-label="Jours"></nav>
   <section class="hero" id="hero">
-    <div>
-      <h2 id="heroTitle">Les tirs cadrés de <span>ce soir</span></h2>
-      <p id="heroSub">Chaque joueur, ses 10 derniers matchs et ses chances d'atteindre la ligne choisie.</p>
-    </div>
+    <h2 id="heroTitle">Les tirs cadrés de <span>ce soir</span></h2>
     <div class="stats" id="heroStats"></div>
   </section>
 
-  <div class="controls" id="globalCtl">
+  <div class="bar-ctl" id="globalCtl">
     <div class="seg" id="lineSeg"><span class="pill"></span></div>
     <div class="seg" id="posSeg"><span class="pill"></span></div>
     <div class="seg" id="mkSeg" title="Modèle — Saison : rythme de tir de toute la saison. Mixte : 30 % des 10 derniers matchs, 70 % saison. Forme : 70 % des 10 derniers matchs, 30 % saison."><span class="pill"></span></div>
+    <select class="sel-m" id="posSel" aria-label="Poste"><option value="all">Tous</option><option value="F">Attaquants</option><option value="D">Défenseurs</option></select>
+    <select class="sel-m" id="mkSel" aria-label="Modèle"><option value="saison">Mod. saison</option><option value="mixte">Mod. mixte</option><option value="forme">Mod. forme</option></select>
+    <select id="sort" aria-label="Trier"><option value="p">Tri : proba</option><option value="season">Tri : saison</option><option value="l10">Tri : 10 der.</option><option value="streak">Tri : série</option></select>
   </div>
 
   <section id="v-matchs" class="view">
+    <div class="favs hidden" id="favs"></div>
     <div class="spot" id="spot"></div>
     <div class="gwrap" id="gwrap"><button class="gnav l" id="gPrev" aria-label="Matchs précédents">‹</button><div class="games" id="games"></div><button class="gnav r" id="gNext" aria-label="Matchs suivants">›</button></div>
     <div id="matchup"></div>
     <div id="cmp"></div>
-    <div class="controls" id="sortCtl">
-      <select id="sort" aria-label="Trier">
-        <option value="p">Tri : probabilité</option>
-        <option value="season">Tri : réussite saison</option>
-        <option value="l10">Tri : 10 derniers</option>
-        <option value="streak">Tri : série en cours</option>
-      </select>
-    </div>
+    <div id="teams"></div>
     <div class="legend" id="legend">
       <span><i style="background:var(--good-bg);box-shadow:0 0 0 1px #86efac inset"></i>ligne atteinte</span>
       <span><i style="background:var(--bad-bg);box-shadow:0 0 0 1px #fca5a5 inset"></i>ratée</span>
       <span id="legendTxt">10 derniers matchs, le plus récent à gauche · touche un joueur pour sa fiche</span>
     </div>
-    <div id="teams"></div>
   </section>
 
   <section id="v-top" class="view hidden">
@@ -407,9 +443,8 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;b
     </div>
   </section>
 
-  <section id="v-methode" class="view hidden">
-    <div class="card">
-      <h3>Comment la probabilité est calculée</h3>
+  <details class="card meth" id="methode">
+      <summary>Méthode : comment la probabilité est calculée</summary>
       <ul>
         <li><b>Rythme de tir</b> = tirs cadrés par minute de jeu sur toute la saison.</li>
         <li><b>Temps de jeu prévu</b> = 60 % moyenne des 5 derniers matchs + 40 % saison (un match écourté par une blessure ou une exclusion est ignoré). Badges ⬆/⬇ quand le temps de jeu récent s'écarte de plus de 8 % de la moyenne.</li>
@@ -419,11 +454,10 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;b
         <li><b>Probabilité</b> : loi binomiale négative (dispersion tirée de l'historique du joueur), mélangée à 25 % avec la fréquence réelle de la saison.</li>
         <li><b>Cote juste</b> = 1 ÷ probabilité.</li>
       </ul>
-      <p><b>Trois modèles au choix</b> (boutons sous le titre) : <b>Saison</b>, celui décrit ci-dessus ; <b>Mixte</b>, où le rythme de tir et la fréquence réelle comptent à 30 % les 10 derniers matchs et à 70 % la saison ; <b>Forme</b>, à 70 % les 10 derniers matchs et 30 % la saison. Le temps de jeu prévu, l'adversaire et la fatigue sont les mêmes dans les deux. Ton choix est gardé dans ton navigateur.</p>
+      <p><b>Trois modèles au choix</b> (dans la barre de réglages) : <b>Saison</b>, celui décrit ci-dessus ; <b>Mixte</b>, où le rythme de tir et la fréquence réelle comptent à 30 % les 10 derniers matchs et à 70 % la saison ; <b>Forme</b>, à 70 % les 10 derniers matchs et 30 % la saison. Le temps de jeu prévu, l'adversaire et la fatigue sont les mêmes dans les deux. Ton choix est gardé dans ton navigateur.</p>
       <p id="btest" class="hidden"></p>
-      <p>Données : API publique de la NHL. Stats des joueurs mises à jour 3 fois par jour ; calendrier, scores et tirs cadrés des matchs terminés ou en cours toutes les 10 minutes environ pendant les matchs. La page se rafraîchit seule. Les compositions et blessures ne sont pas prises en compte : vérifie que le joueur joue.</p>
-    </div>
-  </section>
+      <p>Données : API publique de la NHL. Stats des joueurs mises à jour 3 fois par jour ; calendrier, scores et tirs cadrés des matchs terminés ou en cours toutes les 10 minutes environ pendant les matchs. La page se rafraîchit seule. Les compositions et blessures ne sont pas prises en compte : vérifie que le joueur joue. Le badge « absent » signale un joueur qui n'était pas sur la feuille du dernier match de son équipe.</p>
+  </details>
 </main>
 <footer class="wrap">Tirs cadrés NHL · statistiques issues de l'API publique de la NHL · site non officiel, sans lien avec la NHL</footer>
 
@@ -434,7 +468,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;b
 (function(){
 'use strict';
 var TEAMS={ANA:['Anaheim Ducks','#F47A38','#111111'],BOS:['Boston Bruins','#111111','#FFB81C'],BUF:['Buffalo Sabres','#003087','#FFB81C'],CGY:['Calgary Flames','#C8102E','#F1BE48'],CAR:['Carolina Hurricanes','#CC0000','#111111'],CHI:['Chicago Blackhawks','#CF0A2C','#111111'],COL:['Colorado Avalanche','#6F263D','#236192'],CBJ:['Columbus Blue Jackets','#002654','#CE1126'],DAL:['Dallas Stars','#006847','#8F8F8C'],DET:['Detroit Red Wings','#CE1126','#FFFFFF'],EDM:['Edmonton Oilers','#041E42','#FF4C00'],FLA:['Florida Panthers','#C8102E','#041E42'],LAK:['Los Angeles Kings','#111111','#A2AAAD'],MIN:['Minnesota Wild','#154734','#A6192E'],MTL:['Montréal Canadiens','#AF1E2D','#192168'],NSH:['Nashville Predators','#FFB81C','#041E42'],NJD:['New Jersey Devils','#CE1126','#111111'],NYI:['New York Islanders','#00539B','#F47D30'],NYR:['New York Rangers','#0038A8','#CE1126'],OTT:['Ottawa Senators','#C52032','#111111'],PHI:['Philadelphia Flyers','#F74902','#111111'],PIT:['Pittsburgh Penguins','#111111','#FCB514'],SJS:['San Jose Sharks','#006D75','#EA7200'],SEA:['Seattle Kraken','#001628','#99D9D9'],STL:['St. Louis Blues','#002F87','#FCB514'],TBL:['Tampa Bay Lightning','#002868','#FFFFFF'],TOR:['Toronto Maple Leafs','#00205B','#FFFFFF'],UTA:['Utah Mammoth','#6CACE4','#090909'],VAN:['Vancouver Canucks','#00205B','#00843D'],VGK:['Vegas Golden Knights','#333F42','#B4975A'],WSH:['Washington Capitals','#C8102E','#041E42'],WPG:['Winnipeg Jets','#041E42','#AC162C']};
-var S={P:null,L:null,day:null,game:0,line:2,pos:'all',sort:'p',tab:'matchs',mk:'saison'};
+var S={P:null,L:null,day:null,game:0,line:2,pos:'all',sort:'p',tab:'matchs',mk:'saison',side:'h'};
 var FORMW={saison:null,mixte:0.3,forme:0.7}; // part des 10 derniers matchs selon le modèle choisi
 try{var mk0=localStorage.getItem('modele');if(mk0 in FORMW)S.mk=mk0;}catch(e){}
 var $=function(id){return document.getElementById(id);};
@@ -496,6 +530,11 @@ function teamCtx(abbr,opp,date){
   return teamCache[key]={opp:opp,tired:tired,oppShotsAgainst:df.shotsAgainst,oppFactor:df.factor,oppRank:df.rank,players:players};
 }
 function games(){return dayObj(S.day).games;}
+// nombre de matchs de son équipe joués depuis le dernier match du joueur (une date compte si au moins 6 joueurs de l'équipe y étaient)
+function missed(p){var key='abs|'+p.team,ds=teamCache[key];
+  if(!ds){var c={};(S.P.rosters[p.team]||[]).forEach(function(id){var pl=S.P.players[id];((pl&&pl.d)||[]).forEach(function(d){c[d]=(c[d]||0)+1;});});ds=teamCache[key]=Object.keys(c).filter(function(d){return c[d]>=6;});}
+  var last=p.last10dates&&p.last10dates[0];return last?ds.filter(function(d){return d>last;}).length:0;}
+function absBadge(p){var n=missed(p);if(!n)return null;var b=el('span','absent',n===1?'absent au dernier match':(n<10?'absent des '+n+' derniers matchs':'absent depuis 10 matchs ou +'));b.title='Dernier match joué : '+dayLong(p.last10dates[0])+'. Vérifie qu’il joue avant de miser.';return b;}
 /* matchs terminés depuis la dernière mise à jour des stats : on ajoute tout de suite leurs tirs cadrés aux joueurs
    (les stats complètes ne sont recalculées que 3 fois par jour, à 10 h, 16 h et 22 h) */
 function mergeBox(){if(!S.P||!S.L||!S.L.box)return 0;var mg=S.P._mg||(S.P._mg={}),n=0;
@@ -505,7 +544,7 @@ function mergeBox(){if(!S.P||!S.L||!S.L.box)return 0;var mg=S.P._mg||(S.P._mg={}
       pl.s.unshift(r[4]);if(pl.m&&pl.m.length===pl.s.length-1)pl.m.unshift(r[7]||0);pl.d.unshift(g.date);pl.d=pl.d.slice(0,10);if(pl.o){pl.o.unshift(side[1]);pl.o=pl.o.slice(0,10);}n++;});});});});
   return n;}
 function curGame(){return games()[S.game];}
-function selectGame(i){S.game=i;var g=curGame();S.gid=g?g.id:null;setHash();renderGames();renderMatchup();renderCmp();renderTeams();}
+function selectGame(i){if(i!==S.game)S.side='h';S.game=i;var g=curGame();S.gid=g?g.id:null;setHash();renderGames();renderMatchup();renderCmp();renderTeams();}
 // le match choisi est gardé dans l'adresse (#m=id) : un rechargement ou un lien partagé rouvre le même match
 function setHash(){if(S.tab!=='matchs'||S.gid==null||window.__P__)return;try{history.replaceState(null,'',location.pathname+location.search+'#m='+S.gid);}catch(e){}}
 function gameFromHash(){var m=/^#m=(\d+)/.exec(location.hash);if(!m)return false;var found=false;(S.L.days||[]).forEach(function(d){d.games.forEach(function(g,i){if(!found&&String(g.id)===m[1]){S.day=d.date;S.game=i;found=true;}});});return found;}
@@ -538,7 +577,8 @@ function seg(id,items,cur,onPick){var box=$(id),pill=box.querySelector('.pill');
   requestAnimationFrame(function(){var on=box.querySelector('button.on');if(on){pill.style.left=on.offsetLeft+'px';pill.style.width=on.offsetWidth+'px';}});}
 function renderSegs(){seg('lineSeg',[1,2,3,4,5,6].map(function(k){return [k,k+'+'];}),S.line,function(k){S.line=k;renderAll();});
   seg('posSeg',[['all','Tous'],['F','Attaquants'],['D','Défenseurs']],S.pos,function(v){S.pos=v;renderAll();});
-  seg('mkSeg',[['saison','Saison'],['mixte','Mixte'],['forme','Forme']],S.mk,function(v){S.mk=v;try{localStorage.setItem('modele',v);}catch(e){}renderAll();});}
+  seg('mkSeg',[['saison','Saison'],['mixte','Mixte'],['forme','Forme']],S.mk,function(v){setMk(v);});$('posSel').value=S.pos;$('mkSel').value=S.mk;}
+function setMk(v){S.mk=v;try{localStorage.setItem('modele',v);}catch(e){}renderAll();}
 
 /* ---------- barre des jours ---------- */
 function renderDays(){
@@ -559,13 +599,12 @@ function firstGame(){var gs=games(),i=gs.findIndex(isLive);if(i<0)i=gs.findIndex
 function renderHero(){
   var gs=games(),done=gs.filter(isOver).length,live=gs.filter(isLive).length,box=$('heroStats');box.textContent='';
   var ht=$('heroTitle');ht.textContent='';
-  if(gs.length&&done===gs.length){ht.appendChild(document.createTextNode('Résultats du '));ht.appendChild(el('span',null,dayLong(S.day)));$('heroSub').textContent='Les tirs cadrés de chaque joueur, match par match. Choisis une ligne pour voir qui l’a atteinte.';}
-  else{ht.appendChild(document.createTextNode('Les tirs cadrés du '));ht.appendChild(el('span',null,dayLong(S.day)));$('heroSub').textContent='Matchs de la soirée et de la nuit (heure de Paris). Chaque joueur, ses 10 derniers matchs et ses chances d’atteindre la ligne choisie.';}
-  var items=[[gs.length,'matchs']];
-  if(done)items.push([done,'terminés']);if(live)items.push([live,'en cours']);
+  if(gs.length&&done===gs.length){ht.appendChild(document.createTextNode('Résultats du '));ht.appendChild(el('span',null,dayLong(S.day)));}
+  else{ht.appendChild(document.createTextNode('Les tirs cadrés du '));ht.appendChild(el('span',null,dayLong(S.day)));}
+  var items=[[gs.length,gs.length>1?'matchs':'match']];
+  if(done)items.push([done,done>1?'terminés':'terminé']);if(live)items.push([live,'en cours']);
   var up=gs.filter(upcoming).length;if(up)items.push([allPlayers().length,'joueurs analysés']);
-  items.push([S.P.league.shotsAgainstAvg,'tirs concédés / match (moy.)']);
-  items.forEach(function(a,i){var s=el('div','stat'),b=el('b');s.appendChild(b);s.appendChild(el('small',null,a[1]));if(a[1]==='en cours')b.style.color='var(--bad)';box.appendChild(s);countUp(b,a[0],a[1].indexOf('moy')>0?1:0);});
+  box.textContent=items.map(function(a){return a[0]+' '+a[1];}).join(' · ')+' · heure de Paris';
 }
 
 /* ---------- matchs ---------- */
@@ -598,13 +637,61 @@ function renderMatchup(){
   box.appendChild(m);
 }
 
+/* ---------- joueurs favoris (gardés dans ce navigateur : {id: nom}) ---------- */
+var FAVS={};
+function favLoad(){try{FAVS=JSON.parse(localStorage.getItem('favoris')||'{}')||{};}catch(e){}}
+function favPaint(b){var on=FAVS[b.dataset.id]!=null;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));b.title=on?'Retirer des favoris':'Ajouter aux favoris';b.setAttribute('aria-label',b.title+' : '+b.dataset.name);}
+function favRefresh(){document.querySelectorAll('.favb').forEach(favPaint);if(S.P&&S.tab==='matchs')renderFavs();}
+function favBtn(id,name){var b=el('button','favb'),s=svgEl('svg',{viewBox:'0 0 24 24','aria-hidden':'true'});b.type='button';b.dataset.id=id;b.dataset.name=name;
+  s.appendChild(svgEl('path',{d:'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1-5.4-3-5.4 3 1.1-6.1L3.2 9.6l6.1-.8z'}));b.appendChild(s);favPaint(b);
+  b.addEventListener('click',function(){favLoad();if(FAVS[id]!=null)delete FAVS[id];else FAVS[id]=name;try{localStorage.setItem('favoris',JSON.stringify(FAVS));}catch(e){}
+    var y=b.getBoundingClientRect().top;favRefresh();
+    if(b.isConnected){var d=b.getBoundingClientRect().top-y;if(d)window.scrollBy({top:d,behavior:'instant'});}}); // la liste ne bouge pas sous le doigt
+  return b;}
+function favFind(id){ // match du jour choisi d'un favori : feuille de match si elle existe, sinon équipe actuelle
+  var gs=games(),pl=S.P.players[id],i,g,bx,r;
+  for(i=0;i<gs.length;i++){g=gs[i];bx=started(g)&&S.L.box[g.id];if(!bx)continue;
+    r=bx.h.filter(function(x){return String(x[0])===id;})[0];if(r)return {g:g,gi:i,team:g.home,opp:g.away,res:r};
+    r=bx.a.filter(function(x){return String(x[0])===id;})[0];if(r)return {g:g,gi:i,team:g.away,opp:g.home,res:r};}
+  if(pl)for(i=0;i<gs.length;i++){g=gs[i];if(g.home===pl.t||g.away===pl.t)return {g:g,gi:i,team:pl.t,opp:g.home===pl.t?g.away:g.home,res:null};}
+  return null;}
+function renderFavs(){
+  var box=$('favs'),k=S.line,on=[],off=[],hid=0;box.textContent='';
+  Object.keys(FAVS).forEach(function(id){var pl=S.P.players[id],f=favFind(id),pos=pl?pl.pos:(f&&f.res?f.res[2]:null);
+    if(pos&&!posOk(pos)){hid++;return;}
+    if(!f){off.push({id:id,pl:pl});return;}
+    f.id=id;f.pl=pl;if(!started(f.g))f.p=teamCtx(f.team,f.opp,f.g.date).players.filter(function(x){return String(x.id)===id;})[0];
+    if(!started(f.g)&&!f.p){off.push({id:id,pl:pl});return;}
+    on.push(f);});
+  box.classList.toggle('hidden',!on.length&&!off.length&&!hid);
+  // à venir d'abord (par probabilité), puis les matchs terminés (par tirs cadrés)
+  on.sort(function(a,b){if(!a.p!==!b.p)return a.p?-1:1;return a.p?b.p.lines[k-1].p-a.p.lines[k-1].p:(b.res?b.res[4]:-1)-(a.res?a.res[4]:-1);});
+  box.appendChild(el('h3',null,S.day===usToday()?'Mes favoris du soir':'Mes favoris ce jour-là'));
+  var grid=el('div','favgrid');
+  on.forEach(function(f){var c=el('div','fav'),b=el('button','pbtn'),name=f.pl?f.pl.n:FAVS[f.id],num=f.pl?f.pl.num:(f.res?f.res[1]:null),nf=el('div','nfo'),v=el('div','fv');b.type='button';
+    b.appendChild(f.p?pAvatar(f.p):avatar(name,num,f.team,f.res&&f.res[4]>=k?'#22c55e':'#475569'));
+    nf.appendChild(el('div','pname',name));nf.appendChild(el('div','pmeta',f.team+' vs '+f.opp+' · '+stateLabel(f.g)));var ab=f.p&&absBadge(f.p);if(ab)nf.appendChild(ab);b.appendChild(nf);
+    if(f.p){var L=f.p.lines[k-1];v.textContent=pct(L.p);v.style.color=heat(L.p);v.appendChild(el('small',null,k+'+ · juste '+(L.fair?L.fair.toFixed(2):'—')));}
+    else if(f.res){v.textContent=String(f.res[4]);v.style.color=f.res[4]>=k?'#86efac':'#fca5a5';v.appendChild(el('small',null,f.res[4]>1?'tirs cadrés':'tir cadré'));}
+    else{v.textContent='—';v.appendChild(el('small',null,S.L.box[f.g.id]?'n’a pas joué':'résultat à venir'));}
+    b.appendChild(v);
+    b.addEventListener('click',function(){selectGame(f.gi);if(f.p)openSheet(f.p);else if(f.pl){f.pl.id=f.id;openSheet(model(f.pl,(defBy[f.opp]||{factor:1}).factor,false),{team:f.team,opp:f.opp,res:f.res});}});
+    c.appendChild(b);c.appendChild(favBtn(f.id,name));grid.appendChild(c);});
+  if(on.length)box.appendChild(grid);
+  if(off.length){var o=el('div','favoff');o.appendChild(el('span',null,'Pas de match ce jour-là :'));
+    off.forEach(function(x){var b=el('button',null,x.pl?x.pl.n:FAVS[x.id]);b.type='button';
+      if(x.pl)b.addEventListener('click',function(){x.pl.id=x.id;openSheet(model(x.pl,1,false),{team:x.pl.t,opp:null});});else b.disabled=true;o.appendChild(b);});box.appendChild(o);}
+  if(hid)box.appendChild(el('div','favoff',hid+' favori'+(hid>1?'s':'')+' masqué'+(hid>1?'s':'')+' par le filtre '+(S.pos==='D'?'Défenseurs':'Attaquants')));
+}
+window.addEventListener('storage',function(e){if(e.key==='favoris'){favLoad();favRefresh();}});
+
 function playerRow(p,idx){
   var k=S.line,L=p.lines[k-1],row=el('div','row');row.style.animationDelay=Math.min(idx*30,450)+'ms';
   var n=el('div','c-n'),b=el('button','pbtn');b.appendChild(pAvatar(p));
   var info=el('div'),nm=el('div','pname',p.name);nm.appendChild(el('span','arrow','›'));info.appendChild(nm);
   info.appendChild(el('div','pmeta',(p.pos==='D'?'Défenseur':'Attaquant')+(p.num?' · #'+p.num:'')+' · proj. '+p.mu.toFixed(2)+' tirs'+(p.toiRecent?' · '+mmss(p.toiRecent)+' de jeu':'')));
-  var tags=el('div','tags'),st=streak(p,k);if(st>=3)tags.appendChild(el('span','streak','🔥 '+st+' de suite'));var tb2=toiBadge(p);if(tb2)tags.appendChild(tb2);if(tags.childNodes.length)info.appendChild(tags);
-  b.appendChild(info);b.addEventListener('click',function(){openSheet(p);});n.appendChild(b);row.appendChild(n);
+  var tags=el('div','tags'),st=streak(p,k),ab=absBadge(p);if(ab)tags.appendChild(ab);if(st>=3)tags.appendChild(el('span','streak','🔥 '+st+' de suite'));var tb2=toiBadge(p);if(tb2)tags.appendChild(tb2);if(tags.childNodes.length)info.appendChild(tags);
+  b.appendChild(info);b.addEventListener('click',function(){openSheet(p);});n.appendChild(b);n.appendChild(favBtn(p.id,p.name));row.appendChild(n);
   var c=el('div','c-b'),bx=el('div','boxes');
   p.last10.forEach(function(s,i){var x=el('div','bx'+(s>=k?' ok':'')+(i<5?' l5':''),String(s));var t=(p.last10dates&&p.last10dates[i]||'')+(p.last10opp&&p.last10opp[i]?' vs '+p.last10opp[i]:'')+(p.last10toi&&p.last10toi[i]?' · '+mmss(p.last10toi[i]):'');if(t)x.title=t;bx.appendChild(x);});
   c.appendChild(bx);row.appendChild(c);
@@ -622,16 +709,19 @@ function resultRow(r,team,idx){
   var info=el('div');var nm=el('div','pname',name);if(pl)nm.appendChild(el('span','arrow','›'));info.appendChild(nm);
   info.appendChild(el('div','pmeta',(r[2]==='D'?'Défenseur':'Attaquant')+(r[1]?' · #'+r[1]:'')));b.appendChild(info);
   if(pl){b.addEventListener('click',function(){pl.id=r[0];var g=curGame(),opp=team===g.home?g.away:g.home,df=defBy[opp]||{factor:1};var m=model(pl,df.factor,false);openSheet(m,{team:team,opp:opp,res:r});});}
-  n.appendChild(b);row.appendChild(n);
+  n.appendChild(b);n.appendChild(favBtn(r[0],name));row.appendChild(n);
   var st=el('div','st');var bits=[];if(r[5])bits.push('🚨 '+r[5]+' but'+(r[5]>1?'s':''));if(r[6])bits.push(r[6]+' passe'+(r[6]>1?'s':''));bits.push(mmss(r[7])+' de jeu');
   st.textContent=bits.join(' · ');if(pl){var avg=sum(pl.s)/pl.s.length;st.appendChild(el('div',null,'moy. saison '+avg.toFixed(2)+' tirs'));}row.appendChild(st);
   var sg=el('div','sog'+(r[4]>=k?' ok':''),String(r[4]));sg.appendChild(el('small',null,'TIRS'));row.appendChild(sg);return row;
 }
 
+// téléphone : une équipe à la fois (h = domicile, a = extérieur)
+function setSide(v){S.side=v;$('teams').dataset.side=v;document.querySelectorAll('.sideseg button').forEach(function(b){var on=b.dataset.v===v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));});}
+function sideSeg(g){var w=el('div','sideseg');[['h',g.home],['a',g.away]].forEach(function(x){var b=el('button');b.type='button';b.dataset.v=x[0];b.appendChild(teamBadge(x[1],'sm'));b.appendChild(el('span',null,x[0]==='h'?'Domicile':'Extérieur'));b.addEventListener('click',function(){setSide(x[0]);});w.appendChild(b);});$('teams').appendChild(w);setSide(S.side);}
 function renderTeams(){
   var box=$('teams');box.textContent='';var g=curGame();if(!g){return;}
-  var res=started(g);$('sortCtl').classList.toggle('hidden',res);
-  $('legendTxt').textContent=res?'Tirs cadrés du match · vert = ligne '+S.line+'+ atteinte · touche un joueur pour sa fiche':'10 derniers matchs, le plus récent à gauche · touche un joueur pour sa fiche';
+  var res=started(g);$('sort').classList.toggle('hidden',res);box.dataset.side=S.side;
+  $('legendTxt').textContent=res?'Tirs cadrés du match · vert = ligne '+S.line+'+ atteinte · touche un joueur pour sa fiche, l’étoile pour le mettre en favori':'10 derniers matchs, le plus récent à gauche · touche un joueur pour sa fiche, l’étoile pour le mettre en favori';
   if(res){
     var bx=S.L.box[g.id];
     if(!bx){box.appendChild(el('div','notice','Feuille de match pas encore disponible. Elle arrive à la prochaine mise à jour (toutes les 10 minutes environ).'));return;}
@@ -640,18 +730,19 @@ function renderTeams(){
     var cl=el('div','chipline');var s1=el('span');s1.appendChild(el('b',null,hit+' joueurs'));s1.appendChild(document.createTextNode(' à '+S.line+'+ tirs cadrés'));cl.appendChild(s1);
     if(top){var s2=el('span');s2.appendChild(document.createTextNode('Meilleur tireur : '));s2.appendChild(el('b',null,(S.P.players[top[0]]?S.P.players[top[0]].n:top[3])+' ('+top[4]+')'));cl.appendChild(s2);}
     if(isLive(g)){var s3=el('span','livebadge','en direct · actualisé '+relTime(S.L.updated));cl.appendChild(s3);}
-    box.appendChild(cl);
+    box.appendChild(cl);sideSeg(g);
     [[g.home,bx.h,bx.hg],[g.away,bx.a,bx.ag]].forEach(function(t){
-      var card=el('div','team'),h=el('div','team-h');h.style.setProperty('--tc',tColor(t[0]));
+      var card=el('div','team '+(t[0]===g.home?'sh':'sa')),h=el('div','team-h');h.style.setProperty('--tc',tColor(t[0]));
       var l=el('div','l');l.appendChild(teamBadge(t[0]));var hn=el('div');hn.appendChild(el('h3',null,tName(t[0])));hn.appendChild(el('div','pmeta',t[0]===g.home?'Domicile':'Extérieur'));l.appendChild(hn);h.appendChild(l);
       var bd=el('div','badges');bd.appendChild(el('span','badge',(t[2]!=null?t[2]:'—')+' tirs cadrés au total'));h.appendChild(bd);card.appendChild(h);
       var rows=t[1].filter(function(r){return posOk(r[2]);});if(!rows.length)card.appendChild(el('div','empty','Aucun joueur.'));
       rows.forEach(function(r,i){card.appendChild(resultRow(r,t[0],i));});box.appendChild(card);});
     return;
   }
+  sideSeg(g);
   [g.home,g.away].forEach(function(a){
     var t=teamCtx(a,a===g.home?g.away:g.home,g.date);
-    var card=el('div','team'),h=el('div','team-h');h.style.setProperty('--tc',tColor(a));
+    var card=el('div','team '+(a===g.home?'sh':'sa')),h=el('div','team-h');h.style.setProperty('--tc',tColor(a));
     var l=el('div','l');l.appendChild(teamBadge(a));var hn=el('div');hn.appendChild(el('h3',null,tName(a)));hn.appendChild(el('div','pmeta',a===g.home?'Domicile':'Extérieur'));l.appendChild(hn);h.appendChild(l);
     var bd=el('div','badges');if(t.oppRank)bd.appendChild(el('span',t.oppRank<=10?'badge hot':(t.oppRank>=23?'badge cold':'badge'),'vs '+t.opp+' : '+t.oppShotsAgainst.toFixed(1)+' tirs concédés/m · '+t.oppRank+'e/32'));
     if(t.tired)bd.appendChild(el('span','badge warn','2e match en 2 jours'));h.appendChild(bd);card.appendChild(h);
@@ -664,7 +755,7 @@ function renderSpot(){
   var box=$('spot');box.textContent='';var k=S.line;
   var arr=allPlayers().filter(function(x){return posOk(x.p.pos);}).sort(function(a,b){return b.p.lines[k-1].p-a.p.lines[k-1].p;}).slice(0,3);
   arr.forEach(function(x,i){var p=x.p,L=p.lines[k-1],c=el('button','spot-card');c.style.animationDelay=(i*80)+'ms';c.appendChild(el('div','rank','#'+(i+1)));
-    var who=el('div','who');who.appendChild(pAvatar(p));var t=el('div');t.appendChild(el('div','nm',p.name));t.appendChild(el('div','vs',x.team+' vs '+x.t.opp+' · '+k+'+ tirs'));who.appendChild(t);c.appendChild(who);
+    var who=el('div','who');who.appendChild(pAvatar(p));var t=el('div');t.appendChild(el('div','nm',p.name));t.appendChild(el('div','vs',x.team+' vs '+x.t.opp+' · '+k+'+ tirs'));var ab=absBadge(p);if(ab)t.appendChild(ab);who.appendChild(t);c.appendChild(who);
     var big=el('div','big'),l=el('div'),b=el('b');l.appendChild(b);l.appendChild(el('small',null,'probabilité · saison '+pct(L.season)));big.appendChild(l);countUp(b,L.p*100,0,' %');
     var m=el('div','mini');p.last10.slice().reverse().forEach(function(s){var i2=el('i',s>=k?'ok':'');i2.style.height=(8+Math.min(s,6)*3)+'px';i2.style.alignSelf='flex-end';m.appendChild(i2);});m.style.alignItems='flex-end';m.style.height='26px';big.appendChild(m);
     c.appendChild(big);c.addEventListener('click',function(){selectGame(x.gi);openSheet(p);});box.appendChild(c);});
@@ -687,7 +778,7 @@ function renderPhares(){
     var why=el('div','why'),st=streak(p,k);if(st>=3)why.appendChild(el('span',null,'🔥 '+st+' matchs de suite'));
     if(b.t.oppRank&&b.t.oppRank<=10)why.appendChild(el('span',null,'🎯 '+b.t.opp+' concède beaucoup ('+b.t.oppRank+'e)'));
     if(p.toiRatio&&p.toiRatio>=1.08)why.appendChild(el('span',null,'⬆ temps de jeu en hausse'));if(b.t.tired)why.appendChild(el('span',null,'⚠ 2e match en 2 jours'));
-    if(b.t.oppRank>=23)why.appendChild(el('span',null,'🧱 '+b.t.opp+' concède peu ('+b.t.oppRank+'e)'));if(why.childNodes.length)c.appendChild(why);
+    if(b.t.oppRank>=23)why.appendChild(el('span',null,'🧱 '+b.t.opp+' concède peu ('+b.t.oppRank+'e)'));var ab=absBadge(p);if(ab)why.insertBefore(ab,why.firstChild);if(why.childNodes.length)c.appendChild(why);
     c.addEventListener('click',function(){S.game=gi;S.line=k;openSheet(p);});box.appendChild(c);});
   $('pharesCard').classList.toggle('hidden',!n);
 }
@@ -698,7 +789,7 @@ function renderTop(){
     $('topTitle').textContent='Les plus réguliers du jour';$('topSub').textContent='Matchs à venir, classés par probabilité d’atteindre la ligne choisie. 🔥 = série en cours.';
     [['Joueur'],['Match','hide-sm'],['Proba','num'],['Juste','num'],['5 der.','num hide-sm'],['Saison','num']].forEach(function(c){hr.appendChild(el('th',c[1]||null,c[0]));});th.appendChild(hr);
     up.sort(function(a,b){return b.p.lines[k-1].p-a.p.lines[k-1].p;}).slice(0,40).forEach(function(x,i){var p=x.p,L=p.lines[k-1],tr=el('tr','click');tr.style.animationDelay=Math.min(i*20,500)+'ms';
-      var td=el('td'),cell=el('div','tcell');cell.appendChild(pAvatar(p));var nm=el('div');nm.appendChild(el('b',null,p.name));var st=streak(p,k);if(st>=3)nm.appendChild(el('span','streak',' 🔥'+st));nm.appendChild(el('div','pmeta',x.team+' vs '+x.t.opp));cell.appendChild(nm);td.appendChild(cell);tr.appendChild(td);
+      var td=el('td'),cell=el('div','tcell');cell.appendChild(pAvatar(p));var nm=el('div');nm.appendChild(el('b',null,p.name));var st=streak(p,k);if(st>=3)nm.appendChild(el('span','streak',' 🔥'+st));nm.appendChild(el('div','pmeta',x.team+' vs '+x.t.opp));var ab=absBadge(p);if(ab)nm.appendChild(ab);cell.appendChild(nm);td.appendChild(cell);tr.appendChild(td);
       var tm=el('td','hide-sm'),tc=el('div','tcell');tc.appendChild(teamBadge(x.team,'sm'));tc.appendChild(document.createTextNode('vs'));tc.appendChild(teamBadge(x.t.opp,'sm'));tm.appendChild(tc);tr.appendChild(tm);
       var tdp=el('td','num'),pb=el('span','pctb',pct(L.p));pb.style.background=heat(L.p).replace('hsl','hsla').replace(')',',.18)');pb.style.color=heat(L.p);tdp.appendChild(pb);tr.appendChild(tdp);
       tr.appendChild(el('td','num',L.fair?L.fair.toFixed(2):'—'));tr.appendChild(el('td','num hide-sm',L.l5+'/5'));tr.appendChild(el('td','num',pct(L.season)));
@@ -744,12 +835,13 @@ function chart(p,k,extra){
   return svg;}
 function openSheet(p,ctx){
   var g=curGame(),opp=ctx?ctx.opp:(g?(p.team===g.home?g.away:g.home):null),t=ctx?null:(g&&opp&&upcoming(g)?teamCtx(p.team,opp,g.date):null);
+  var tm=ctx?ctx.team:p.team;if(g&&(tm===g.home||tm===g.away))setSide(tm===g.home?'h':'a');
   var sh=$('sheet');sh.textContent='';sh.appendChild(el('div','grab'));
   var h=el('div','sh-h'),who=el('div','who');who.appendChild(pAvatar(p));var hl=el('div');hl.appendChild(el('h3',null,p.name));
   var meta=(p.pos==='D'?'Défenseur':'Attaquant')+' · '+tName(p.team);
   if(ctx&&ctx.res)meta+=' · ce match : '+ctx.res[4]+' tir'+(ctx.res[4]>1?'s':'')+' cadré'+(ctx.res[4]>1?'s':'')+' vs '+ctx.opp;
   else if(t)meta+=' · vs '+t.opp+' ('+t.oppShotsAgainst.toFixed(1)+' tirs concédés/m, '+t.oppRank+'e)'+(t.tired?' · 2e match en 2 jours':'');
-  hl.appendChild(el('div','pmeta',meta));who.appendChild(hl);h.appendChild(who);var cl=el('button','x','✕');cl.setAttribute('aria-label','Fermer');cl.addEventListener('click',closeSheet);h.appendChild(cl);sh.appendChild(h);
+  hl.appendChild(el('div','pmeta',meta));var ab=ctx&&ctx.res?null:absBadge(p);if(ab)hl.appendChild(ab);who.appendChild(hl);h.appendChild(who);h.appendChild(favBtn(p.id,p.name));var cl=el('button','x','✕');cl.setAttribute('aria-label','Fermer');cl.addEventListener('click',closeSheet);h.appendChild(cl);sh.appendChild(h);
   var kp=el('div','kpis');[[ctx&&ctx.res?'Projection (avant match)':'Projection',p.mu,2],['Moyenne saison',p.avg,2],['Moyenne 10 der.',p.avg10,2],['Matchs joués',p.gp,0]].forEach(function(a){var d=el('div','kpi'),b=el('b');d.appendChild(el('small',null,a[0]));d.appendChild(b);kp.appendChild(d);countUp(b,a[1],a[2]);});
   if(p.toiSeason){[['Temps de jeu saison',mmss(p.toiSeason)],['Temps de jeu 5 der.',mmss(p.toiRecent)],['Temps de jeu prévu',mmss(p.toiExp)]].forEach(function(a,i){var d=el('div','kpi');d.appendChild(el('small',null,a[0]));var b=el('b',null,a[1]);if(i===1&&p.toiRatio)b.style.color=p.toiRatio>=1.08?'var(--good)':(p.toiRatio<=0.92?'var(--mid)':'');d.appendChild(b);kp.appendChild(d);});}
   sh.appendChild(kp);sh.appendChild(chart(p,S.line,null));
@@ -803,7 +895,7 @@ function nextGameOf(team){var today=usToday(),res=null;(S.L.days||[]).forEach(fu
 /* ---------- navigation ---------- */
 
 /* ---------- cotes relevées avec le favori « Comparer » (gardées dans ce navigateur seulement) ---------- */
-var ODDS={},FLASH=null;
+var ODDS={},FLASH=null,CMPO=true;try{CMPO=localStorage.getItem('comparateur')!=='replie';}catch(e){}
 function oddsLoad(){try{ODDS=JSON.parse(localStorage.getItem('cotes')||'{}')||{};}catch(e){ODDS={};}}
 function oddsSave(){try{localStorage.setItem('cotes',JSON.stringify(ODDS));}catch(e){}}
 var fmtEdge=function(e){return (e>0?'+':'−')+Math.abs(Math.round(e*100))+' %';};
@@ -841,27 +933,34 @@ function oddsRow(x,i,withMatch){var tr=el('tr','click');tr.style.animationDelay=
   tr.appendChild(el('td','num',x.prob>0.001?(1/x.prob).toFixed(2):'—'));var te=el('td','num');if(x.edge>0.2){var w=el('span','warn-i','⚠ ');w.title='Écart très important avec le modèle : vérifie la composition (blessure, changement de ligne, gardien) avant de jouer.';te.appendChild(w);}te.appendChild(el('span','edge '+(x.edge>0?'pos':'neg'),fmtEdge(x.edge)));tr.appendChild(te);
   tr.addEventListener('click',function(){openSheet(x.p);});return tr;}
 function renderCmp(){var box=$('cmp');box.textContent='';var g=curGame();
-  if(FLASH){box.appendChild(el('div','flash'+(FLASH.err?' err':''),FLASH.txt));FLASH=null;}
+  if(FLASH){if(!FLASH.err)CMPO=true;box.appendChild(el('div','flash'+(FLASH.err?' err':''),FLASH.txt));FLASH=null;}
   if(!g||!ODDS[g.id]||started(g))return;var lines=oddsLines(g);if(!lines.length)return;
   var c=el('div','card cmp'),h=el('div','cmp-h'),t=el('div');t.appendChild(el('h3',null,'💰 Comparateur de cotes'));t.appendChild(el('small',null,'Cotes relevées '+relTime(new Date(ODDS[g.id].t).toISOString())+' · vert = cote au-dessus de la cote juste · ⚠ = écart de plus de 20 %, à vérifier (blessure, ligne, gardien)'));h.appendChild(t);
-  var b=el('button','clr','Effacer');b.addEventListener('click',function(){delete ODDS[g.id];oddsSave();renderCurrent(true);});h.appendChild(b);c.appendChild(h);
+  var b=el('button','clr','Effacer');b.addEventListener('click',function(){delete ODDS[g.id];oddsSave();renderCurrent(true);});var o=el('button','clr',CMPO?'Replier ▴':'Déplier ▾');o.setAttribute('aria-expanded',String(CMPO));o.addEventListener('click',function(){CMPO=!CMPO;try{localStorage.setItem('comparateur',CMPO?'ouvert':'replie');}catch(e){}renderCmp();});
+  var bt=el('div','cmp-b');bt.appendChild(o);bt.appendChild(b);h.appendChild(bt);c.appendChild(h);if(!CMPO){box.appendChild(c);return;}
   var tb=el('table','t'),th=el('thead'),hr=el('tr');oddsHead(hr,false);th.appendChild(hr);tb.appendChild(th);var bd=el('tbody');lines.forEach(function(x,i){bd.appendChild(oddsRow(x,i,false));});tb.appendChild(bd);c.appendChild(tb);box.appendChild(c);}
 function renderCmpTop(){var card=$('cmpTopCard'),tb=$('cmpTopBody'),th=$('cmpTopHead');tb.textContent='';th.textContent='';
   var all=[];games().forEach(function(g){all=all.concat(oddsLines(g));});all=all.filter(function(x){return x.edge>0;}).sort(function(a,b){return b.edge-a.edge;}).slice(0,20);
   card.classList.toggle('hidden',!all.length);if(!all.length)return;var hr=el('tr');oddsHead(hr,true);th.appendChild(hr);all.forEach(function(x,i){tb.appendChild(oddsRow(x,i,true));});}
 function renderCurrent(keepScroll){
   var y=window.scrollY;S.gid=curGame()?curGame().id:null;setHash();var g=curGame(),dayUp=games().some(upcoming);
-  $('globalCtl').classList.toggle('hidden',['defenses','methode'].indexOf(S.tab)>=0);
+  $('globalCtl').classList.toggle('hidden',S.tab==='defenses');$('sort').classList.toggle('hidden',S.tab!=='matchs');
   $('hero').classList.toggle('hidden',S.tab!=='matchs');renderSegs();
-  if(S.tab==='matchs'){renderHero();$('spot').classList.toggle('hidden',!dayUp);if(dayUp)renderSpot();renderGames();renderMatchup();renderCmp();renderTeams();}
+  if(S.tab==='matchs'){renderHero();renderFavs();$('spot').classList.toggle('hidden',!dayUp);if(dayUp)renderSpot();renderGames();renderMatchup();renderCmp();renderTeams();}
   else if(S.tab==='top'){renderCmpTop();renderTop();}else if(S.tab==='defenses')renderDef();
   if(keepScroll)window.scrollTo(0,y);
 }
 function renderAll(){renderCurrent(true);}
 function setTab(name){S.tab=name;document.querySelectorAll('.tab').forEach(function(b){b.classList.toggle('on',b.dataset.tab===name);});
-  ['matchs','top','defenses','methode'].forEach(function(v){var s=$('v-'+v);s.classList.toggle('hidden',v!==name);if(v===name){s.style.animation='none';void s.offsetWidth;s.style.animation='';}});
+  ['matchs','top','defenses'].forEach(function(v){var s=$('v-'+v);s.classList.toggle('hidden',v!==name);if(v===name){s.style.animation='none';void s.offsetWidth;s.style.animation='';}});
   renderCurrent();window.scrollTo({top:0,behavior:'smooth'});}
 document.querySelectorAll('.tab').forEach(function(b){b.addEventListener('click',function(){setTab(b.dataset.tab);});});
+$('posSel').addEventListener('change',function(){S.pos=this.value;renderAll();});
+$('mkSel').addEventListener('change',function(){setMk(this.value);});
+// hauteur de l'en-tête : sur téléphone, seuls les onglets restent fixés en haut
+(function(){var h=document.querySelector('header'),t=$('tabs'),st=document.documentElement.style;
+  function f(){var H=h.offsetHeight,m=window.matchMedia('(max-width:760px)').matches,k=m?H-t.offsetHeight-8:0;st.setProperty('--htop',-k+'px');st.setProperty('--stick',H-k-1+'px');}
+  f();window.addEventListener('resize',f);if(window.ResizeObserver)new ResizeObserver(f).observe(h);})();
 $('sort').addEventListener('change',function(){S.sort=this.value;renderCurrent(true);});
 
 function relTime(iso){var m=Math.round((Date.now()-new Date(iso))/60000);if(m<1)return 'à l’instant';if(m<60)return 'il y a '+m+' min';var h=Math.round(m/60);return h<24?'il y a '+h+' h':new Date(iso).toLocaleString('fr-FR',Object.assign({day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'},tz));}
@@ -872,7 +971,7 @@ function pickDay(){var today=usToday(),ds=S.L.days||[],d=ds.filter(function(x){r
 function start(first){
   defBy={};S.P.defenses.forEach(function(d){defBy[d.team]=d;});mergeBox();teamCache={};
   if(first||!S.day){if(!(first&&gameFromHash())){S.day=pickDay();S.game=firstGame();}}else keepGame();
-  if(first){oddsLoad();oddsImport();}
+  if(first){favLoad();oddsLoad();oddsImport();}
   if(S.game>=games().length)S.game=0;S.gid=curGame()?curGame().id:null;setSub();setBacktest();renderDays();renderCurrent(!first);
 }
 function getJSON(u){return fetch(u+'?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();});}
