@@ -1018,7 +1018,7 @@ function drawTeams(){
   [g.home,g.away].forEach(function(a){
     var t=teamCtx(a,a===g.home?g.away:g.home,g.date);
     var card=el('div','team '+(a===g.home?'sh':'sa')),h=el('div','team-h');h.style.setProperty('--tc',tColor(a));
-    var l=el('div','l');l.appendChild(teamBadge(a));var hn=el('div');hn.appendChild(el('h3',null,tName(a)));var lt=luTeam(g,a);hn.appendChild(el('div','pmeta',(a===g.home?'Domicile':'Extérieur')+(lt&&lt.g?' · gardien probable : '+lt.g:'')));l.appendChild(hn);h.appendChild(l);
+    var l=el('div','l');l.appendChild(teamBadge(a));var hn=el('div');hn.appendChild(el('h3',null,tName(a)));var lt=luTeam(g,a);hn.appendChild(el('div','pmeta',a===g.home?'Domicile':'Extérieur'));l.appendChild(hn);h.appendChild(l);
     var bd=el('div','badges');if(lt||g.date===usToday()){var lb=el('span','badge'+(lt?(lt.c?' hot':' warn'):''),(lt?(lt.c?'✓ Compo officielle':'Compo probable'):'Compo pas encore sortie')+(S.L.luAt?' · vérifiée à '+fmtT(S.L.luAt):''));lb.title=lt?(lt.c?'Absents officiels publiés par la NHL.':'Publiée par NHL.com, elle peut encore changer.'):'Les compos probables sortent en général dans l’après-midi ou en début de soirée.';bd.appendChild(lb);}if(t.oppRank)bd.appendChild(el('span',t.oppRank<=10?'badge hot':(t.oppRank>=23?'badge cold':'badge'),'vs '+t.opp+' : '+t.oppShotsAgainst.toFixed(1)+' '+conceded()+'/m · '+t.oppRank+'e/32'));
     if(t.tired)bd.appendChild(el('span','badge warn','2e match en 2 jours'));h.appendChild(bd);card.appendChild(h);if(lt&&lt.c&&lt.ch)card.appendChild(luDiff(lt));
     var head=el('div','row head');['Joueur','10 derniers matchs','Réussite '+S.line+'+','Proba'].forEach(function(x,i){var d=el('div',null,x);if(i===3)d.style.textAlign='right';head.appendChild(d);});card.appendChild(head);
