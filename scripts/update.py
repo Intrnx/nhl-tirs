@@ -13,7 +13,8 @@ Modele (calcule dans la page, a partir de players.json) :
     des joueurs du meme poste avec un temps de jeu semblable, x temps de jeu attendu
   - ajustements : adversaire, domicile ou exterieur, equipe qui a joue la veille
   - loi binomiale negative ; tous les reglages sont dans CF
-Ce fichier contient aussi le meme modele en Python : il sert au controle automatique (backtest) et aux tests.
+  - buteur, passeur et decisif (but ou passe) : calcul a part, uniquement dans docs/index.html (voir EV)
+Ce fichier contient aussi le modele des tirs cadres en Python : il sert au controle automatique (backtest) et aux tests.
 """
 import argparse
 import json
@@ -224,6 +225,10 @@ def update_players(now):
         time.sleep(PAUSE)
     league = sum(sa.values()) / len(sa)
     rank = {a: i + 1 for i, (a, _) in enumerate(sorted(sa.items(), key=lambda x: -x[1]))}
+    # buts concedes par match : adversaire des calculs buteur, passeur et decisif
+    ga = {a: (t.get("goalAgainst") or 0) / (t.get("gamesPlayed") or 1) for a, t in teams.items()}
+    league_ga = sum(ga.values()) / len(ga)
+    ga_rank = {a: i + 1 for i, (a, _) in enumerate(sorted(ga.items(), key=lambda x: -x[1]))}
 
     players, rosters, backtest = {}, {}, Backtest()
     for abbr in sorted(teams):
@@ -241,6 +246,8 @@ def update_players(now):
             time.sleep(PAUSE)
             shots = [x.get("shots", 0) or 0 for x in log]  # du plus recent au plus ancien
             tois = [toi_sec(x.get("toi")) for x in log]
+            goals = [x.get("goals", 0) or 0 for x in log]
+            assists = [x.get("assists", 0) or 0 for x in log]
             if len(shots) < MIN_GAMES:
                 continue
             players[str(pid)] = {
@@ -250,6 +257,9 @@ def update_players(now):
                 "num": pl.get("sweaterNumber"),
                 "s": shots,
                 "m": tois if all(t for t in tois) else None,
+                "g": goals,      # buts, passes, puis total de points en superiorite numerique
+                "a": assists,
+                "pp": sum(x.get("powerPlayPoints", 0) or 0 for x in log),
                 "d": [x.get("gameDate") for x in log[:10]],
                 "o": [x.get("opponentAbbrev") for x in log[:10]],
             }
@@ -268,8 +278,10 @@ def update_players(now):
 
     data = {
         "updated": now.isoformat(timespec="seconds"),
-        "league": {"shotsAgainstAvg": round(league, 2)},
-        "defenses": [{"team": a, "shotsAgainst": round(v, 2), "rank": rank[a], "factor": round(v / league, 3)}
+        "league": {"shotsAgainstAvg": round(league, 2), "goalsAgainstAvg": round(league_ga, 2)},
+        "defenses": [{"team": a, "shotsAgainst": round(v, 2), "rank": rank[a], "factor": round(v / league, 3),
+                      "goalsAgainst": round(ga[a], 2), "gaRank": ga_rank[a],
+                      "gaFactor": round(ga[a] / league_ga, 3) if league_ga else 1}
                      for a, v in sorted(sa.items(), key=lambda x: -x[1])],
         "model": {"season": W_SEASON, "last10": W_LAST10, "rateLast10": RATE_LAST10, "toiRecent": TOI_RECENT,
                   "toiMinShare": TOI_MIN_SHARE, "fatigue": FATIGUE, "empirical": EMP_WEIGHT,
