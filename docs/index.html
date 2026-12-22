@@ -298,6 +298,13 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;b
   #teams[data-side=h] .sa,#teams[data-side=a] .sh{display:none}
 }
 
+/* classement des temps de jeu */
+.more{display:block;margin:14px auto 0;background:none;border:1px solid var(--line2);color:var(--muted);border-radius:999px;padding:8px 18px;font-weight:600}
+.more:hover{color:var(--text)}
+#v-toi .up{color:var(--good)}#v-toi .down{color:var(--mid)}
+#v-toi table.t .num{white-space:nowrap}
+@media (max-width:760px){.tabs{gap:2px}.tab{padding:7px 8px;font-size:13px}#v-toi table.t th,#v-toi table.t td{padding:9px 4px}#v-toi table.t th{font-size:9.5px;letter-spacing:.02em}#v-toi .tcell{gap:7px}}
+
 /* favoris */
 .favs{margin:14px 0 4px}
 .favs h3{margin:0 0 8px;font:700 15px/1.2 var(--head)}
@@ -529,6 +536,7 @@ header.scrolled{box-shadow:0 14px 34px -18px rgba(0,0,0,.95)}
       <button class="tab on" data-tab="matchs">Matchs</button>
       <button class="tab" data-tab="top">Top du jour</button>
       <button class="tab" data-tab="defenses">Défenses</button>
+      <button class="tab" data-tab="toi">Temps de jeu</button>
       <button class="tab hidden" data-tab="suivi" id="svTab">Suivi</button>
     </nav>
   </div>
@@ -587,6 +595,15 @@ header.scrolled{box-shadow:0 14px 34px -18px rgba(0,0,0,.95)}
       <h3>Tirs concédés par match</h3>
       <p style="margin:0 0 10px">Moyenne de la saison, tous adversaires confondus. Plus une équipe concède de tirs, plus ses adversaires sont avantagés. En bleu : les équipes qui jouent le jour choisi.</p>
       <table class="t"><thead><tr><th>#</th><th>Équipe</th><th class="num">Tirs/m</th><th class="num">× moy.</th><th style="width:34%"></th></tr></thead><tbody id="defBody"></tbody></table>
+    </div>
+  </section>
+
+  <section id="v-toi" class="view hidden">
+    <div class="card">
+      <h3>Classement des temps de jeu</h3>
+      <p style="margin:0 0 10px">Toute la ligue, du plus gros au plus petit temps de jeu moyen par match cette saison, avec les tirs cadrés à côté. ⬆/⬇ = temps de jeu des 5 derniers matchs en hausse ou en baisse d'au moins 8 %. Dernière colonne : part de ses matchs où il atteint la ligne choisie. En bleu : les joueurs dont l'équipe joue le jour choisi.</p>
+      <table class="t"><thead id="toiHead"></thead><tbody id="toiBody"></tbody></table>
+      <button class="more hidden" id="toiMore"></button>
     </div>
   </section>
 
@@ -718,7 +735,7 @@ var SEEN=window.IntersectionObserver?new IntersectionObserver(function(es){var j
 function onSee(n,f){if(!SEEN){requestAnimationFrame(function(){f(0);});return;}n._see=f;SEEN.observe(n);} // f est appelée quand l'élément arrive à l'écran
 function reveal(n){n.classList.add('rv');onSee(n,function(d){n.style.animationDelay=d+'ms';n.classList.add('in');});}
 var PV={}; // dernières valeurs affichées : les anneaux et compteurs repartent de là au lieu de zéro
-function setStill(on){['spot','teams','phares','topBody','defBody'].forEach(function(id){$(id).classList.toggle('still',!!on);});}
+function setStill(on){['spot','teams','phares','topBody','defBody','toiBody'].forEach(function(id){$(id).classList.toggle('still',!!on);});}
 // après un changement de ligne, de tri ou de modèle, les joueurs glissent vers leur nouvelle place
 function flip(box,draw){if(RM||!box.classList.contains('still')||!box.animate){draw();return;}
   var old={},t0=box.getBoundingClientRect().top;box.querySelectorAll('[data-pid]').forEach(function(n){old[n.dataset.pid]=n.getBoundingClientRect().top-t0;});draw();
@@ -1013,6 +1030,25 @@ function renderDef(){
     onSee(tr,function(w){setTimeout(function(){bar.style.width=Math.round(15+(d.shotsAgainst-mn)/sp*85)+'%';},w);});});
 }
 
+/* ---------- classement des temps de jeu ---------- */
+var TOIN=50; // joueurs affichés, +50 à chaque « Voir plus »
+function renderToi(){
+  var tb=$('toiBody'),th=$('toiHead'),k=S.line,on={},hr=el('tr');tb.textContent='';th.textContent='';games().forEach(function(g){on[g.away]=g;on[g.home]=g;});
+  [['#'],['Joueur'],['Temps/m','num'],['5 der.','num hide-sm'],['Tirs/m','num'],['10 der.','num hide-sm'],['Total','num hide-sm'],[k+'+','num']].forEach(function(c){hr.appendChild(el('th',c[1]||null,c[0]));});th.appendChild(hr);
+  var rows=Object.keys(S.P.players).map(function(id){var p=S.P.players[id];p.id=+id;return p;}).filter(function(p){return posOk(p.pos)&&p.m&&p.m.length===p.s.length;})
+    .map(function(p){return {p:p,toi:sum(p.m)/p.m.length};}).sort(function(a,b){return b.toi-a.toi;});
+  rows.slice(0,TOIN).forEach(function(x,i){var g=on[x.p.t],opp=g?(g.home===x.p.t?g.away:g.home):null,p=model(x.p,g&&defBy[opp]?defBy[opp].factor:1,!!g&&playedOn(x.p.t,addDays(g.date,-1)),g?g.home===x.p.t:null);
+    var tr=el('tr','click');tr.dataset.pid=p.id;tr.style.animationDelay=Math.min(i%50*15,500)+'ms';tr.appendChild(el('td',null,String(i+1)));
+    var td=el('td'),c=el('div','tcell'),nm=el('div');c.appendChild(avatar(p.name,p.num,p.team));nm.appendChild(el('b',g?'today':null,p.name));nm.appendChild(el('div','pmeta',p.team+' · '+(p.pos==='D'?'Déf.':'Att.')+' · '+p.gp+' matchs'));c.appendChild(nm);td.appendChild(c);tr.appendChild(td);
+    var tt=el('td','num');tt.appendChild(el('b',null,mmss(x.toi)));tr.appendChild(tt);
+    var up=p.toiRatio>=1.08,dn=p.toiRatio&&p.toiRatio<=0.92;tr.appendChild(el('td','num hide-sm'+(up?' up':dn?' down':''),(up?'⬆ ':dn?'⬇ ':'')+mmss(p.toiRecent)));
+    var ts=el('td','num');ts.appendChild(el('b',null,p.avg.toFixed(2)));tr.appendChild(ts);tr.appendChild(el('td','num hide-sm',p.avg10.toFixed(1)));tr.appendChild(el('td','num hide-sm',String(sum(p.shots))));
+    var v=p.lines[k-1].season,tl=el('td','num'),pb=el('span','pctb',pct(v));pb.title='A mis '+k+'+ tirs cadrés dans '+pct(v)+' de ses matchs cette saison';pb.style.background=heat(v).replace('hsl','hsla').replace(')',',.18)');pb.style.color=heat(v);tl.appendChild(pb);tr.appendChild(tl);
+    tr.addEventListener('click',function(){if(g){S.game=games().indexOf(g);S.gid=g.id;openSheet(p);}else openSheet(p,{team:p.team,opp:null});});tb.appendChild(tr);});
+  var left=rows.length-TOIN,b=$('toiMore');b.classList.toggle('hidden',left<=0);b.textContent='Voir plus ('+left+' joueurs)';
+}
+$('toiMore').addEventListener('click',function(){TOIN+=50;renderAll();});
+
 /* ---------- fiche joueur ---------- */
 function chart(p,k,extra){
   var s=p.shots.slice().reverse();if(extra!=null)s.push(extra);var n=s.length,W=660,H=200,pl=26,pr=8,pt=12,pb=22;
@@ -1229,15 +1265,15 @@ function renderSuivi(){var box=$('suivi');box.textContent='';var MN={saison:'Sai
   box.appendChild(c);}
 function renderCurrent(keepScroll){
   var y=window.scrollY;setStill(keepScroll);S.gid=curGame()?curGame().id:null;setHash();var g=curGame(),dayUp=games().some(upcoming);
-  $('globalCtl').classList.toggle('hidden',S.tab==='defenses'||S.tab==='suivi');$('days').classList.toggle('hidden',S.tab==='suivi');$('sort').classList.toggle('hidden',S.tab!=='matchs');
+  $('globalCtl').classList.toggle('hidden',S.tab==='defenses'||S.tab==='suivi');$('days').classList.toggle('hidden',S.tab==='suivi');$('sort').classList.toggle('hidden',S.tab!=='matchs');['mkSeg','mkSel'].forEach(function(id){$(id).classList.toggle('hidden',S.tab==='toi');});
   $('hero').classList.toggle('hidden',S.tab!=='matchs');renderSegs();
   if(S.tab==='matchs'){renderHero();renderFavs();$('spot').classList.toggle('hidden',!dayUp);if(dayUp)renderSpot();renderGames();renderMatchup();renderCmp();renderTeams();}
-  else if(S.tab==='top'){renderCmpTop();flip($('topBody'),renderTop);}else if(S.tab==='defenses')renderDef();else if(S.tab==='suivi')renderSuivi();
+  else if(S.tab==='top'){renderCmpTop();flip($('topBody'),renderTop);}else if(S.tab==='defenses')renderDef();else if(S.tab==='toi')flip($('toiBody'),renderToi);else if(S.tab==='suivi')renderSuivi();
   if(keepScroll)window.scrollTo(0,y);
 }
 function renderAll(){renderCurrent(true);}
 function setTab(name){S.tab=name;document.querySelectorAll('.tab').forEach(function(b){b.classList.toggle('on',b.dataset.tab===name);});
-  ['matchs','top','defenses','suivi'].forEach(function(v){var s=$('v-'+v);s.classList.toggle('hidden',v!==name);if(v===name){s.style.animation='none';void s.offsetWidth;s.style.animation='';}});
+  ['matchs','top','defenses','toi','suivi'].forEach(function(v){var s=$('v-'+v);s.classList.toggle('hidden',v!==name);if(v===name){s.style.animation='none';void s.offsetWidth;s.style.animation='';}});
   moveInk();renderCurrent();window.scrollTo({top:0,behavior:RM?'auto':'smooth'});}
 document.querySelectorAll('.tab').forEach(function(b){b.addEventListener('click',function(){setTab(b.dataset.tab);});});
 $('posSel').addEventListener('change',function(){S.pos=this.value;renderAll();});
