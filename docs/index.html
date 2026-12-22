@@ -355,6 +355,23 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;b
 .edge{display:inline-block;min-width:56px;text-align:center;padding:3px 7px;border-radius:8px;font-weight:700;font-size:12px}
 .edge.pos{background:var(--good-bg);color:#86efac}.edge.neg{background:var(--bad-bg);color:#fca5a5}
 .warn-i{color:#fbbf24;cursor:help}
+/* suivi des paris */
+.sv-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+.sv-tile{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.sv-tile b{display:block;font:700 24px/1.15 var(--head)}
+.sv-tile small{color:var(--muted);font-size:12px}
+#suivi table.t .num{white-space:nowrap}
+.sv-pos{color:#86efac}.sv-neg{color:#fca5a5}
+#suivi .clr{background:none;border:1px solid var(--line2);color:var(--muted);border-radius:999px;padding:5px 12px;font-size:12px}
+#suivi .clr:hover{color:var(--text)}
+#suivi tr.on td:first-child{color:var(--accent);font-weight:700}
+.sv-g{border-top:1px solid var(--line);padding:10px 0}
+.sv-g summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;list-style:none}
+.sv-g summary::-webkit-details-marker{display:none}
+.sv-g summary:before{content:"▸";color:var(--muted)}.sv-g[open] summary:before{content:"▾"}
+.sv-g summary span{color:var(--muted);font-size:12px}
+.sv-g summary .sv-r{margin-left:auto;font-weight:700;font-size:13px}
+@media (max-width:760px){.sv-tile{padding:9px}.sv-tile b{font-size:18px}#suivi table.t th,#suivi table.t td{padding:8px 3px;font-size:12px}#suivi table.t th{font-size:9px;letter-spacing:0}#suivi .edge{min-width:0;padding:2px 5px}}
 .oddtag{display:block;margin-top:5px;font-size:11px;white-space:nowrap;text-align:center}
 .oddtag .edge{min-width:0;padding:1px 6px;font-size:11px}
 .notice{background:var(--panel);border:1px dashed var(--line2);border-radius:var(--r);padding:16px;color:var(--muted);text-align:center;margin:10px 0}
@@ -383,6 +400,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;b
       <button class="tab on" data-tab="matchs">Matchs</button>
       <button class="tab" data-tab="top">Top du jour</button>
       <button class="tab" data-tab="defenses">Défenses</button>
+      <button class="tab hidden" data-tab="suivi" id="svTab">Suivi</button>
     </nav>
   </div>
 </header>
@@ -442,6 +460,8 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 40px;b
       <table class="t"><thead><tr><th>#</th><th>Équipe</th><th class="num">Tirs/m</th><th class="num">× moy.</th><th style="width:34%"></th></tr></thead><tbody id="defBody"></tbody></table>
     </div>
   </section>
+
+  <section id="v-suivi" class="view hidden"><div id="suivi"></div></section>
 
   <details class="card meth" id="methode">
       <summary>Méthode : comment la probabilité est calculée</summary>
@@ -950,17 +970,95 @@ function renderCmp(){var box=$('cmp');box.textContent='';var g=curGame();
 function renderCmpTop(){var card=$('cmpTopCard'),tb=$('cmpTopBody'),th=$('cmpTopHead');tb.textContent='';th.textContent='';
   var all=[];games().forEach(function(g){all=all.concat(oddsLines(g));});all=all.filter(function(x){return x.edge>0;}).sort(function(a,b){return b.edge-a.edge;}).slice(0,20);
   card.classList.toggle('hidden',!all.length);if(!all.length)return;var hr=el('tr');oddsHead(hr,true);th.appendChild(hr);all.forEach(function(x,i){tb.appendChild(oddsRow(x,i,true));});}
+/* ---------- suivi des paris (gardé dans ce navigateur seulement, à part du comparateur) ----------
+   SUIVI[id du match] = {t: heure du relevé, date, start, h, a, re: 1 si la proba a été recalculée après coup, v: version du calcul, r: lignes}
+   ligne = [id joueur, nom, équipe, k, cote plus, cote moins, proba Saison, proba Mixte, proba Forme, résultat]
+   résultat : null = en attente, 0 et plus = tirs cadrés, -1 = n'a pas joué, -2 = introuvable. Un match retiré garde {x:1}. */
+var SUIVI={},SVMK=['saison','mixte','forme'],SVOPEN={},SVALL=false,SVERR=false;
+var MODELV='2026-12-22'; // à changer à chaque modification du calcul, pour comparer les versions
+function svLoad(){try{SUIVI=JSON.parse(localStorage.getItem('suivi')||'{}')||{};}catch(e){SUIVI={};}}
+function svSave(){try{localStorage.setItem('suivi',JSON.stringify(SUIVI));SVERR=false;}catch(e){SVERR=true;}}
+// probas des 3 modèles avec les seuls matchs joués avant la date du match
+function svProbs(pid,team,g,k){var pl=S.P.players[pid];if(!pl||k<1||k>S.P.model.maxLine)return null;
+  var c=0;(pl.d||[]).forEach(function(d){if(d>=g.date)c++;});if(pl.s.length-c<1)return null;
+  var q=Object.assign({},pl,{id:pid,s:pl.s.slice(c),m:pl.m?pl.m.slice(c):null,d:(pl.d||[]).slice(c),o:(pl.o||[]).slice(c)});
+  var opp=team===g.home?g.away:g.home,df=defBy[opp]||{factor:1},tired=playedOn(team,addDays(g.date,-1)),mk=S.mk;
+  try{return SVMK.map(function(m){S.mk=m;return Math.round(model(q,df.factor,tired,team===g.home).lines[k-1].p*1e4)/1e4;});}finally{S.mk=mk;}}
+function svResult(id,e,g,r){ // tirs cadrés du joueur : feuille de match, sinon ses derniers matchs
+  var b=g&&isOver(g)&&S.L.box[id];
+  if(b){var x=b.h.concat(b.a).filter(function(y){return String(y[0])===r[0];})[0];return x?x[4]:-1;}
+  if(g||e.date>=addDays(usToday(),-3))return null;
+  var pl=S.P.players[r[0]],d=(pl&&pl.d)||[],i=d.indexOf(e.date);if(i>=0)return pl.s[i];
+  return d.length&&(d.length<10||d[d.length-1]<e.date)?-1:-2;}
+function svSync(){try{
+  svLoad();var by={},ch=false;(S.L.days||[]).forEach(function(d){d.games.forEach(function(g){by[g.id]=g;});});
+  Object.keys(ODDS).forEach(function(id){var o=ODDS[id],g=by[id],e=SUIVI[id];if(!g||(e&&e.t===o.t)||!(o.t<new Date(g.start).getTime()))return;
+    var rows=[];o.r.forEach(function(r){if(!r[2]||!r[4])return;var p=svProbs(r[2],r[0],g,r[3]);if(p)rows.push([r[2],S.P.players[r[2]].n,r[0],r[3],r[4],r[5]||null].concat(p,[null]));});
+    if(!rows.length)return;SUIVI[id]={t:o.t,date:g.date,start:g.start,h:g.home,a:g.away,re:Date.now()>=new Date(g.start).getTime()?1:0,v:MODELV,r:rows};ch=true;});
+  Object.keys(SUIVI).forEach(function(id){var e=SUIVI[id];if(e.x)return;e.r.forEach(function(r){if(r[9]!=null)return;var n=svResult(id,e,by[id],r);if(n!=null){r[9]=n;ch=true;}});});
+  if(ch)svSave();
+  $('svTab').classList.toggle('hidden',!Object.keys(SUIVI).length&&!Object.keys(ODDS).length);
+}catch(err){console.error('suivi',err);}}
+function svBets(mk){var j=6+SVMK.indexOf(mk),out=[];Object.keys(SUIVI).forEach(function(id){var e=SUIVI[id];if(e.x)return;e.r.forEach(function(r){
+  out.push({id:id,pid:r[0],name:r[1],team:r[2],k:r[3],odd:r[4],p:r[j],edge:r[j]*r[4]-1,n:r[9],done:r[9]!=null&&r[9]>=0,ok:r[9]>=r[3]});});});return out;}
+function svSum(a){var z={n:0,ok:0,p:0,gain:0,by:{}};a.forEach(function(b){if(!b.done)return;var w=b.ok?b.odd-1:-1,c=b.id+'|'+b.pid;z.n++;if(b.ok)z.ok++;z.p+=b.p;z.gain+=w;z.by[c]=(z.by[c]||0)+w;});
+  z.err=1.96*Math.sqrt(sum(Object.keys(z.by).map(function(c){return z.by[c]*z.by[c];})));return z;} // les lignes d'un même joueur vont ensemble
+var fmtEur=function(x){return (x<-0.004?'−':x>0.004?'+':'')+Math.abs(x).toFixed(2).replace('.',',')+' €';};
+var svCls=function(x){return x>0.004?'sv-pos':x<-0.004?'sv-neg':'';};
+function svTable(heads,rows){var t=el('table','t'),h=el('thead'),tr=el('tr'),b=el('tbody');heads.forEach(function(x,i){tr.appendChild(el('th',i?'num':null,x));});h.appendChild(tr);t.appendChild(h);
+  rows.forEach(function(r){var w=el('tr',r.cls||null);r.c.forEach(function(x,i){var td=el('td',i?'num':null);if(x&&x.nodeType)td.appendChild(x);else td.textContent=x;w.appendChild(td);});if(r.go)w.addEventListener('click',r.go);b.appendChild(w);});t.appendChild(b);return t;}
+function svRow(name,z,extra){return Object.assign({c:[name,String(z.n),z.n?pct(z.p/z.n):'—',z.n?pct(z.ok/z.n):'—',z.n?el('span',svCls(z.gain),fmtEur(z.gain)):'—']},extra||{});}
+function renderSuivi(){var box=$('suivi');box.textContent='';var MN={saison:'Saison',mixte:'Mixte',forme:'Forme'};
+  var all=svBets(S.mk),good=all.filter(function(b){return b.edge>0;}),za=svSum(all),zg=svSum(good),wait=all.filter(function(b){return b.n==null;}).length,off=all.filter(function(b){return b.n!=null&&b.n<0;}).length;
+  var c=el('div','card');c.appendChild(el('h3',null,'📒 Suivi des paris'));
+  c.appendChild(el('p',null,'Chaque relevé fait avec « Comparer » avant le début du match est ajouté ici tout seul, avec la proba du site à ce moment-là. Le résultat arrive une fois le match fini. Tout reste dans ce navigateur.'));
+  if(SVERR)c.appendChild(el('div','flash err','Le navigateur n’a pas pu enregistrer le suivi (mémoire pleine ou bloquée).'));
+  if(!all.length){c.appendChild(el('p','empty','Aucun pari suivi pour l’instant. Relève des cotes avec « Comparer » avant un match.'));box.appendChild(c);return;}
+  var tl=el('div','sv-tiles');function tile(v,s,cls){var d=el('div','sv-tile');d.appendChild(el('b',cls||null,v));d.appendChild(el('small',null,s));tl.appendChild(d);}
+  tile(String(all.length),'paris suivis · '+za.n+' terminés, '+wait+' en attente'+(off?', '+off+' annulés':''));
+  tile(za.n?pct(za.ok/za.n):'—',za.n?'réussis · le site annonçait '+pct(za.p/za.n):'réussis');
+  tile(zg.n?fmtEur(zg.gain):'—','en misant 1 € sur chacun des '+zg.n+' paris intéressants terminés',svCls(zg.gain));c.appendChild(tl);
+  if(zg.n)c.appendChild(el('p',null,(zg.n<300?'Trop tôt pour conclure : il faut au moins 300 paris intéressants terminés.':Math.abs(zg.gain)>zg.err?'Ce bilan dépasse ce que le hasard explique d’habitude.':'Ce bilan peut encore venir du hasard seul.')+' Sur ce nombre de paris, la chance peut le faire varier d’environ ± '+zg.err.toFixed(0)+' €.'));
+  box.appendChild(c);
+
+  c=el('div','card');c.appendChild(el('h3',null,'Les 3 modèles comparés'));c.appendChild(el('p',null,'Seulement les paris que chaque modèle jugeait intéressants (cote au-dessus de sa cote juste). Clique sur un modèle pour l’utiliser.'));
+  c.appendChild(svTable(['Modèle','Paris','Annoncé','Réussi','Bilan 1 €'],SVMK.map(function(m){return svRow(MN[m],svSum(svBets(m).filter(function(b){return b.edge>0;})),{cls:'click'+(m===S.mk?' on':''),go:function(){setMk(m);}});})));
+  box.appendChild(c);
+
+  c=el('div','card');c.appendChild(el('h3',null,'Les probas sont-elles justes ?'));c.appendChild(el('p',null,'Tous les paris terminés, modèle '+MN[S.mk]+'. Si « Réussi » est nettement sous « Annoncé », le site est trop optimiste.'));
+  c.appendChild(svTable(['Proba du site','Paris','Annoncé','Réussi','Bilan 1 €'],[[0,.4,'moins de 40 %'],[.4,.55,'40 à 55 %'],[.55,.7,'55 à 70 %'],[.7,1.01,'70 % et plus']].map(function(q){return svRow(q[2],svSum(all.filter(function(b){return b.p>=q[0]&&b.p<q[1];})));})));
+  box.appendChild(c);
+
+  c=el('div','card');c.appendChild(el('h3',null,'Match par match'));
+  var tb=el('div','cmp-b'),b1=el('button','clr',SVALL?'Voir seulement les intéressants':'Voir tous les paris'),b2=el('button','clr','Télécharger mes données');
+  b1.addEventListener('click',function(){SVALL=!SVALL;renderCurrent(true);});
+  b2.addEventListener('click',function(){var u=URL.createObjectURL(new Blob([JSON.stringify(SUIVI)],{type:'application/json'})),a=el('a');a.href=u;a.download='suivi-'+usToday()+'.json';a.click();setTimeout(function(){URL.revokeObjectURL(u);},2000);});
+  tb.appendChild(b1);tb.appendChild(b2);tb.style.marginBottom='10px';c.appendChild(tb);
+  if(Object.keys(SUIVI).some(function(id){return SUIVI[id].re;}))c.appendChild(el('p',null,'↺ = relevé fait avant la création du suivi : la proba a été recalculée après coup, avec les matchs joués avant ce jour-là.'));
+  var gb={};all.forEach(function(b){(gb[b.id]=gb[b.id]||[]).push(b);});
+  Object.keys(gb).sort(function(x,y){return SUIVI[x].start<SUIVI[y].start?1:-1;}).forEach(function(id){var e=SUIVI[id],bs=gb[id],gd=bs.filter(function(b){return b.edge>0;}),z=svSum(gd),pend=bs.some(function(b){return b.n==null;});
+    var d=el('details','sv-g'),s=el('summary');d.open=!!SVOPEN[id];d.addEventListener('toggle',function(){SVOPEN[id]=d.open;});
+    s.appendChild(el('b',null,e.h+' – '+e.a));s.appendChild(el('span',null,new Date(e.start).toLocaleDateString('fr-FR',Object.assign({weekday:'short',day:'numeric',month:'short'},tz))+' à '+fmtT(e.start)+(e.re?' · ↺':'')));s.appendChild(el('span',null,bs.length+' paris, '+gd.length+' intéressant'+(gd.length>1?'s':'')));
+    s.appendChild(pend?el('span','sv-r','en attente'):el('b','sv-r '+svCls(z.gain),z.n?fmtEur(z.gain):'—'));d.appendChild(s);
+    var show=(SVALL?bs:gd).slice().sort(function(a,b){return b.edge-a.edge;});
+    if(show.length)d.appendChild(svTable(['Joueur','Pari','Cote','Proba','Avantage','Résultat'],show.map(function(b){
+      var r=b.n==null?'en attente':b.n===-1?'n’a pas joué':b.n<0?'introuvable':el('span',b.ok?'sv-pos':'sv-neg',(b.ok?'✓ ':'✗ ')+b.n+' tir'+(b.n>1?'s':''));
+      return {c:[b.name,b.k+'+',b.odd.toFixed(2),pct(b.p),el('span','edge '+(b.edge>0?'pos':'neg'),fmtEdge(b.edge)),r]};})));
+    else d.appendChild(el('p',null,'Aucun pari intéressant sur ce match.'));
+    var x=el('button','clr','Retirer ce match du suivi');x.style.marginTop='8px';x.addEventListener('click',function(){svLoad();SUIVI[id]={x:1,t:e.t};svSave();renderCurrent(true);});d.appendChild(x);c.appendChild(d);});
+  c.appendChild(el('p',null,'Un joueur qui n’a pas joué compte comme un pari annulé (mise rendue).'));
+  box.appendChild(c);}
 function renderCurrent(keepScroll){
   var y=window.scrollY;S.gid=curGame()?curGame().id:null;setHash();var g=curGame(),dayUp=games().some(upcoming);
-  $('globalCtl').classList.toggle('hidden',S.tab==='defenses');$('sort').classList.toggle('hidden',S.tab!=='matchs');
+  $('globalCtl').classList.toggle('hidden',S.tab==='defenses'||S.tab==='suivi');$('days').classList.toggle('hidden',S.tab==='suivi');$('sort').classList.toggle('hidden',S.tab!=='matchs');
   $('hero').classList.toggle('hidden',S.tab!=='matchs');renderSegs();
   if(S.tab==='matchs'){renderHero();renderFavs();$('spot').classList.toggle('hidden',!dayUp);if(dayUp)renderSpot();renderGames();renderMatchup();renderCmp();renderTeams();}
-  else if(S.tab==='top'){renderCmpTop();renderTop();}else if(S.tab==='defenses')renderDef();
+  else if(S.tab==='top'){renderCmpTop();renderTop();}else if(S.tab==='defenses')renderDef();else if(S.tab==='suivi')renderSuivi();
   if(keepScroll)window.scrollTo(0,y);
 }
 function renderAll(){renderCurrent(true);}
 function setTab(name){S.tab=name;document.querySelectorAll('.tab').forEach(function(b){b.classList.toggle('on',b.dataset.tab===name);});
-  ['matchs','top','defenses'].forEach(function(v){var s=$('v-'+v);s.classList.toggle('hidden',v!==name);if(v===name){s.style.animation='none';void s.offsetWidth;s.style.animation='';}});
+  ['matchs','top','defenses','suivi'].forEach(function(v){var s=$('v-'+v);s.classList.toggle('hidden',v!==name);if(v===name){s.style.animation='none';void s.offsetWidth;s.style.animation='';}});
   renderCurrent();window.scrollTo({top:0,behavior:'smooth'});}
 document.querySelectorAll('.tab').forEach(function(b){b.addEventListener('click',function(){setTab(b.dataset.tab);});});
 $('posSel').addEventListener('change',function(){S.pos=this.value;renderAll();});
@@ -979,7 +1077,7 @@ function pickDay(){var today=usToday(),ds=S.L.days||[],d=ds.filter(function(x){r
 function start(first){
   defBy={};S.P.defenses.forEach(function(d){defBy[d.team]=d;});mergeBox();teamCache={};
   if(first||!S.day){if(!(first&&gameFromHash())){S.day=pickDay();S.game=firstGame();}}else keepGame();
-  if(first){favLoad();oddsLoad();oddsImport();}
+  if(first){favLoad();oddsLoad();oddsImport();}svSync();
   if(S.game>=games().length)S.game=0;S.gid=curGame()?curGame().id:null;setSub();setBacktest();renderDays();renderCurrent(!first);
 }
 function getJSON(u){return fetch(u+'?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();});}
@@ -988,9 +1086,9 @@ function load(first){
   Promise.all([getJSON('players.json'),getJSON('live.json')]).then(function(a){var changed=!S.P||a[0].updated!==S.P.updated||a[1].updated!==S.L.updated;S.P=a[0];S.L=a[1];if(first||changed)start(first);})
    .catch(function(){if(first)$('sub').textContent='Données en cours de préparation : reviens dans quelques minutes.';});
 }
-function refreshLive(){if(window.__P__||document.hidden||document.body.classList.contains('lock'))return;getJSON('live.json').then(function(l){if(l.updated!==S.L.updated){S.L=l;mergeBox();teamCache={};keepGame();if(S.game>=games().length)S.game=0;setSub();renderDays();renderCurrent(true);}}).catch(function(){});}
+function refreshLive(){if(window.__P__||document.hidden||document.body.classList.contains('lock'))return;getJSON('live.json').then(function(l){if(l.updated!==S.L.updated){S.L=l;mergeBox();teamCache={};svSync();keepGame();if(S.game>=games().length)S.game=0;setSub();renderDays();renderCurrent(true);}}).catch(function(){});}
 load(true);
-window.addEventListener('hashchange',function(){if(!S.P||location.hash.indexOf('#c=')!==0)return;oddsLoad();oddsImport();renderDays();setTab(S.tab);});
+window.addEventListener('hashchange',function(){if(!S.P||location.hash.indexOf('#c=')!==0)return;oddsLoad();oddsImport();svSync();renderDays();setTab(S.tab);});
 setInterval(function(){if(S.P)setSub();},60000);
 setInterval(refreshLive,2*60000);
 setInterval(function(){if(!window.__P__&&!document.hidden)load(false);},30*60000);
