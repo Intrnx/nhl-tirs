@@ -9,8 +9,7 @@ Deux modes :
 Source : API publique de la NHL (api-web.nhle.com). Aucune dependance externe.
 
 Modele (calcule dans la page, a partir de players.json) :
-  - rythme de tir de la saison (tirs cadres par minute), complete par la saison derniere dont chaque match
-    compte moitie moins (PREV_WEIGHT), x temps de jeu attendu
+  - rythme de tir de la saison (tirs cadres par minute) x temps de jeu attendu
     (60 % moyenne des 5 derniers matchs, 40 % saison) ; sans temps de jeu : 65 % saison, 35 % 10 derniers
   - ajustement adversaire : tirs concedes par match par l'adversaire / moyenne de la ligue
   - fatigue : -5 % si l'equipe a joue la veille
@@ -48,7 +47,6 @@ TOI_RECENT = 0.6       # temps de jeu attendu = 60 % moyenne des 5 derniers matc
 TOI_MIN_SHARE = 0.5    # un match a moins de 50 % du temps de jeu habituel (blessure, exclusion) est ignore
 FATIGUE = 0.95
 EMP_WEIGHT = 0.25
-PREV_WEIGHT = 0.5      # un match de la saison derniere compte moitie moins qu'un match de cette saison
 DAYS_BACK, DAYS_AHEAD = 3, 7
 FINISHED = ("FINAL", "OFF")
 STARTED = ("LIVE", "CRIT", "FINAL", "OFF")
@@ -127,26 +125,16 @@ def nb_sf(k, mu, var):
     return max(0.0, 1 - cdf)
 
 
-def prev_totals(log, season):
-    """Totaux de la saison derniere : [saison, matchs, tirs, tirs au carre, temps de jeu (s), matchs a 1+, ..., a 6+]."""
-    rows = [(x.get("shots", 0) or 0, toi_sec(x.get("toi"))) for x in log]
-    rows = [(s, t) for s, t in rows if t]
-    return [season, len(rows), sum(s for s, _ in rows), sum(s * s for s, _ in rows), sum(t for _, t in rows)] + [
-        sum(s >= k for s, _ in rows) for k in range(1, MAX_LINE + 1)]
-
-
-def base_expectation(shots, tois=None, rate_last10=None, prev=None):
+def base_expectation(shots, tois=None, rate_last10=None):
     """Tirs attendus avant ajustements adversaire/fatigue (listes du plus recent au plus ancien)."""
     n = len(shots)
-    pw = PREV_WEIGHT if prev else 0.0
-    pg, ps, pt = (prev[1], prev[2], prev[4]) if prev else (0, 0, 0)
-    ms = (sum(shots) + pw * ps) / (n + pw * pg)
+    ms = sum(shots) / n
     m10 = sum(shots[:10]) / len(shots[:10])
     info = {"toiSeason": None, "toiRecent": None, "toiExp": None, "toiRatio": None}
     if not tois or len(tois) != n or any(t is None or t <= 0 for t in tois):
         return W_SEASON * ms + W_LAST10 * m10, info
     season_toi = sum(tois) / n
-    rate_s = (sum(shots) + pw * ps) / (sum(tois) + pw * pt)
+    rate_s = sum(shots) / sum(tois)
     rate_10 = sum(shots[:10]) / sum(tois[:10])
     w10 = RATE_LAST10 if rate_last10 is None else rate_last10
     rate = (1 - w10) * rate_s + w10 * rate_10
@@ -158,25 +146,20 @@ def base_expectation(shots, tois=None, rate_last10=None, prev=None):
     return rate * toi_exp, info
 
 
-def player_model(shots, opp_factor, tired, tois=None, prev=None):
+def player_model(shots, opp_factor, tired, tois=None):
     n = len(shots)
     ms = sum(shots) / n
     last10 = shots[:10]
     m10 = sum(last10) / len(last10)
-    pw = PREV_WEIGHT if prev else 0.0
-    pv = prev or [0] * (5 + MAX_LINE)
-    w = n + pw * pv[1]                       # nombre de matchs, saison derniere comprise
-    wm = (sum(shots) + pw * pv[2]) / w
-    var = ((sum(x * x for x in shots) + pw * pv[3]) / w - wm * wm) * w / (w - 1) if w > 1 else wm
-    base, toi_info = base_expectation(shots, tois, prev=prev)
+    var = sum((x - ms) ** 2 for x in shots) / (n - 1) if n > 1 else ms
+    base, toi_info = base_expectation(shots, tois)
     mu = base * opp_factor * (FATIGUE if tired else 1.0)
-    ratio = max(var / wm, 1.0) if wm > 0 else 1.0
+    ratio = max(var / ms, 1.0) if ms > 0 else 1.0
     v = mu * ratio
     lines = []
     for k in range(1, MAX_LINE + 1):
         emp = sum(x >= k for x in shots) / n
-        freq = (emp * n + pw * pv[4 + k]) / w
-        p = (1 - EMP_WEIGHT) * nb_sf(k, mu, v) + EMP_WEIGHT * freq
+        p = (1 - EMP_WEIGHT) * nb_sf(k, mu, v) + EMP_WEIGHT * emp
         lines.append({"k": k, "p": round(p, 4), "fair": round(1 / p, 2) if p > 0.001 else None,
                       "l5": sum(x >= k for x in shots[:5]), "l10": sum(x >= k for x in last10),
                       "season": round(emp, 3)})
@@ -191,17 +174,17 @@ class Backtest:
         self.n = 0
         self.se = {"base": 0.0, "toi": 0.0, "forme": 0.0, "mixte": 0.0}
 
-    def add(self, shots, tois, prev=None):
+    def add(self, shots, tois):
         if not tois or any(t is None or t <= 0 for t in tois):
             return
         s, t = shots[::-1], tois[::-1]  # ordre chronologique
         for i in range(15, len(s)):
             past_s, past_t = s[:i][::-1], t[:i][::-1]
             b, _ = base_expectation(past_s)
-            bt, _ = base_expectation(past_s, past_t, prev=prev)
-            bf, _ = base_expectation(past_s, past_t, rate_last10=FORM_WEIGHT, prev=prev)
+            bt, _ = base_expectation(past_s, past_t)
+            bf, _ = base_expectation(past_s, past_t, rate_last10=FORM_WEIGHT)
             self.se["forme"] += (bf - s[i]) ** 2
-            bm, _ = base_expectation(past_s, past_t, rate_last10=MIX_WEIGHT, prev=prev)
+            bm, _ = base_expectation(past_s, past_t, rate_last10=MIX_WEIGHT)
             self.se["mixte"] += (bm - s[i]) ** 2
             self.se["base"] += (b - s[i]) ** 2
             self.se["toi"] += (bt - s[i]) ** 2
@@ -229,15 +212,6 @@ def update_players(now):
     league = sum(sa.values()) / len(sa)
     rank = {a: i + 1 for i, (a, _) in enumerate(sorted(sa.items(), key=lambda x: -x[1]))}
 
-    # les totaux de la saison derniere ne bougent plus : on reprend ceux deja publies au lieu de les redemander
-    old = {}
-    if os.path.exists(PLAYERS_OUT):
-        try:
-            with open(PLAYERS_OUT, encoding="utf-8") as f:
-                old = json.load(f).get("players", {})
-        except (ValueError, OSError):
-            old = {}
-
     players, rosters, backtest = {}, {}, Backtest()
     for abbr in sorted(teams):
         roster = fetch(f"/roster/{abbr}/current")
@@ -245,8 +219,7 @@ def update_players(now):
         for pl in roster.get("forwards", []) + roster.get("defensemen", []):
             pid = pl["id"]
             try:
-                cur = fetch(f"/player/{pid}/game-log/now")
-                log = cur.get("gameLog", [])
+                log = fetch(f"/player/{pid}/game-log/now").get("gameLog", [])
             except RuntimeError as e:
                 print(e, file=sys.stderr)
                 continue
@@ -255,18 +228,7 @@ def update_players(now):
             tois = [toi_sec(x.get("toi")) for x in log]
             if len(shots) < MIN_GAMES:
                 continue
-            prev = None
-            if cur.get("seasonId"):
-                last_season = int(cur["seasonId"]) - 10001   # 20262027 -> 20252026
-                prev = old.get(str(pid), {}).get("p")
-                if not prev or prev[0] != last_season:
-                    try:
-                        prev = prev_totals(fetch(f"/player/{pid}/game-log/{last_season}/2").get("gameLog", []), last_season)
-                    except RuntimeError as e:
-                        print(e, file=sys.stderr)
-                        prev = None
-                    time.sleep(PAUSE)
-            backtest.add(shots, tois, prev)
+            backtest.add(shots, tois)
             players[str(pid)] = {
                 "n": f"{name_of(pl.get('firstName'))} {name_of(pl.get('lastName'))}".strip(),
                 "t": abbr,
@@ -276,7 +238,6 @@ def update_players(now):
                 "m": tois if all(t for t in tois) else None,
                 "d": [x.get("gameDate") for x in log[:10]],
                 "o": [x.get("opponentAbbrev") for x in log[:10]],
-                "p": prev,
             }
             rosters[abbr].append(pid)
         time.sleep(PAUSE)
@@ -287,7 +248,7 @@ def update_players(now):
         "defenses": [{"team": a, "shotsAgainst": round(v, 2), "rank": rank[a], "factor": round(v / league, 3)}
                      for a, v in sorted(sa.items(), key=lambda x: -x[1])],
         "model": {"season": W_SEASON, "last10": W_LAST10, "rateLast10": RATE_LAST10, "toiRecent": TOI_RECENT,
-                  "toiMinShare": TOI_MIN_SHARE, "fatigue": FATIGUE, "empirical": EMP_WEIGHT, "prevWeight": PREV_WEIGHT,
+                  "toiMinShare": TOI_MIN_SHARE, "fatigue": FATIGUE, "empirical": EMP_WEIGHT,
                   "minGames": MIN_GAMES, "maxLine": MAX_LINE},
         "backtest": backtest.result(),
         "rosters": rosters,
