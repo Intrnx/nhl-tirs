@@ -1207,19 +1207,29 @@ function oddsImport(){
   var h=location.hash;if(h.indexOf('#c=')!==0)return;var d;
   try{d=JSON.parse(decodeURIComponent(h.slice(3)));}catch(e){d=null;}
   try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
+  if(!d||!Array.isArray(d.m)){var one=oddsImport1(d);if(one.game)oddsGo(one.game);FLASH=one.err?{err:true,txt:one.err}:{txt:one.n+' cotes importées pour '+one.game.home+' – '+one.game.away+(one.cnt.length>1?' ('+one.cnt.map(function(c){return c[1]+' '+c[0];}).join(', ')+') · change de pari en haut de la page':'')+(one.miss.length?' · non reconnus : '+one.miss.join(', '):'')};return;}
+  // relevé de toute la soirée : un seul message pour tous les matchs
+  var ok=[],bad=[],miss=[],n=0;d.m.forEach(function(x){var r=oddsImport1(x);if(r.err){bad.push((x.teams||[]).join(' – '));return;}ok.push(r.game);n+=r.n;miss=miss.concat(r.miss);});
+  var no=bad.concat(d.skip||[]),end=(no.length?' · pas de cotes pour : '+no.join(', '):'')+(d.why?' · relevé interrompu : '+d.why:'')+(miss.length?' · non reconnus : '+miss.join(', '):'');
+  if(!ok.length){FLASH={err:true,txt:'Aucune cote importée'+end};return;}
+  ok.sort(function(a,b){return new Date(a.start)-new Date(b.start);});oddsGo(ok[0]);
+  FLASH={txt:n+' cotes importées pour '+ok.length+' match'+(ok.length>1?'s':'')+end+' · les meilleures sont dans « Top du jour »'};
+}
+function oddsGo(game){S.day=game.date;S.game=Math.max(0,dayObj(game.date).games.findIndex(function(g){return g.id===game.id;}));S.tab='matchs';}
+// enregistre les cotes d'un match ; renvoie {err} ou {game, n: nombre de cotes, cnt: détail par pari, miss: joueurs non reconnus}
+function oddsImport1(d){
   var X=(d&&hasEv()&&d.x)||{};if(d&&!d.r)d.r=[];
-  if(!d||!(d.r.length||MTS.some(function(m){return X[m]&&X[m].length;}))){FLASH={err:true,txt:'Aucune cote de joueur trouvée sur la page. Ouvre un match NHL, puis relance le favori.'};return;}
+  if(!d||!(d.r.length||MTS.some(function(m){return X[m]&&X[m].length;})))return {err:'Aucune cote de joueur trouvée sur la page. Ouvre un match NHL, puis relance le favori.'};
   var ab=(d.teams||[]).map(teamFromName);
-  if(ab.length<2||!ab[0]||!ab[1]){FLASH={err:true,txt:'Équipes non reconnues : '+(d.teams||[]).join(' / ')};return;}
+  if(ab.length<2||!ab[0]||!ab[1])return {err:'Équipes non reconnues : '+(d.teams||[]).join(' / ')};
   var game=null;(S.L.days||[]).forEach(function(day){day.games.forEach(function(g){if(!game&&!isOver(g)&&((g.home===ab[0]&&g.away===ab[1])||(g.home===ab[1]&&g.away===ab[0])))game=g;});});
-  if(!game){FLASH={err:true,txt:'Match '+ab.join(' – ')+' introuvable dans le calendrier des 7 prochains jours.'};return;}
+  if(!game)return {err:'Match '+ab.join(' – ')+' introuvable dans le calendrier des 7 prochains jours.'};
   var miss=[],cnt=[],lim=addDays(usToday(),-2);
   eachMt(function(m){var src=m==='s'?d.r:X[m],rows=[];if(!src||!src.length)return;
     src.forEach(function(r){var a=teamFromName(r[0]);if(!a)return;var pid=findPlayer(a,r[1]);if(!pid&&miss.indexOf(r[1])<0)miss.push(r[1]);rows.push([a,r[1],pid,r[2],r[3],r[4]||null]);});
     ODDS[game.id]={t:d.t||Date.now(),date:game.date,r:rows};cnt.push([rows.length,mt().tab.toLowerCase()]);
     Object.keys(ODDS).forEach(function(k){if(!ODDS[k].date||ODDS[k].date<lim)delete ODDS[k];});oddsSave();});
-  S.day=game.date;S.game=Math.max(0,dayObj(game.date).games.findIndex(function(g){return g.id===game.id;}));S.tab='matchs';
-  FLASH={txt:sum(cnt.map(function(c){return c[0];}))+' cotes importées pour '+game.home+' – '+game.away+(cnt.length>1?' ('+cnt.map(function(c){return c[1]+' '+c[0];}).join(', ')+') · change de pari en haut de la page':'')+(miss.length?' · non reconnus : '+miss.join(', '):'')};
+  return {game:game,n:sum(cnt.map(function(c){return c[0];})),cnt:cnt,miss:miss};
 }
 function oddFor(g,pid,k){var o=g&&ODDS[g.id];if(!o)return null;for(var i=0;i<o.r.length;i++){var r=o.r[i];if(r[2]===String(pid)&&r[3]===k&&r[4])return r[4];}return null;}
 function oddsLines(g){var o=ODDS[g.id],out=[];if(!o||started(g))return out;
