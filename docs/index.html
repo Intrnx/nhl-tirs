@@ -510,8 +510,6 @@ header.scrolled{box-shadow:0 14px 34px -18px rgba(0,0,0,.95)}
   .center b{font-size:27px}.score{font-size:32px}
   .mu-bg b{display:none}
   .mu-cmp{padding:9px 14px 12px}
-  #v-defenses th:nth-child(4),#v-defenses td:nth-child(4){display:none}
-  #v-defenses table.t th,#v-defenses table.t td{padding:9px 6px}
 }
 @media (prefers-reduced-motion:reduce){.rv{opacity:1}}
 </style>
@@ -535,7 +533,6 @@ header.scrolled{box-shadow:0 14px 34px -18px rgba(0,0,0,.95)}
       <span class="ink" id="ink" aria-hidden="true"></span>
       <button class="tab on" data-tab="matchs">Matchs</button>
       <button class="tab" data-tab="top">Top du jour</button>
-      <button class="tab" data-tab="defenses">Défenses</button>
       <button class="tab" data-tab="toi">Temps de jeu</button>
       <button class="tab hidden" data-tab="suivi" id="svTab">Suivi</button>
     </nav>
@@ -580,21 +577,13 @@ header.scrolled{box-shadow:0 14px 34px -18px rgba(0,0,0,.95)}
     </div>
     <div class="card" id="pharesCard">
       <h3>💥 Le joueur qui peut exploser dans chaque match</h3>
-      <p style="margin:0 0 12px">Il met 2 ou 3 tirs cadrés d'habitude, mais il a déjà fait de gros matchs, et c'est lui qui a la plus forte proba d'en mettre 5 ou plus selon sa forme, l'adversaire et son temps de jeu. <b>Ça reste un coup risqué :</b> sur 2 472 matchs passés, le joueur choisi ainsi a fait 5+ environ 1 fois sur 6, et 4+ environ 3 fois sur 10.</p>
+      <p style="margin:0 0 12px">Il met 2 ou 3 tirs cadrés d'habitude, mais il a déjà fait de gros matchs, et c'est lui qui ressort le plus ce soir : sa forme des 10 derniers matchs compte très fort, puis l'adversaire et son temps de jeu. <b>Ça reste un coup risqué :</b> sur 2 472 matchs passés, le joueur choisi ainsi a fait 5+ environ 1 fois sur 7, et 4+ un peu moins de 3 fois sur 10. La proba affichée est la vraie, sans bonus de forme.</p>
       <div class="phares" id="phares"></div>
     </div>
     <div class="card">
       <h3 id="topTitle">Les plus réguliers du jour</h3>
       <p style="margin:0 0 10px" id="topSub">Tous les matchs confondus, classés par probabilité d'atteindre la ligne choisie. 🔥 = série en cours.</p>
       <table class="t"><thead id="topHead"></thead><tbody id="topBody"></tbody></table>
-    </div>
-  </section>
-
-  <section id="v-defenses" class="view hidden">
-    <div class="card">
-      <h3>Tirs concédés par match</h3>
-      <p style="margin:0 0 10px">Moyenne de la saison, tous adversaires confondus. Plus une équipe concède de tirs, plus ses adversaires sont avantagés. En bleu : les équipes qui jouent le jour choisi.</p>
-      <table class="t"><thead><tr><th>#</th><th>Équipe</th><th class="num">Tirs/m</th><th class="num">× moy.</th><th style="width:34%"></th></tr></thead><tbody id="defBody"></tbody></table>
     </div>
   </section>
 
@@ -735,7 +724,7 @@ var SEEN=window.IntersectionObserver?new IntersectionObserver(function(es){var j
 function onSee(n,f){if(!SEEN){requestAnimationFrame(function(){f(0);});return;}n._see=f;SEEN.observe(n);} // f est appelée quand l'élément arrive à l'écran
 function reveal(n){n.classList.add('rv');onSee(n,function(d){n.style.animationDelay=d+'ms';n.classList.add('in');});}
 var PV={}; // dernières valeurs affichées : les anneaux et compteurs repartent de là au lieu de zéro
-function setStill(on){['spot','teams','phares','topBody','defBody','toiBody'].forEach(function(id){$(id).classList.toggle('still',!!on);});}
+function setStill(on){['spot','teams','phares','topBody','toiBody'].forEach(function(id){$(id).classList.toggle('still',!!on);});}
 // après un changement de ligne, de tri ou de modèle, les joueurs glissent vers leur nouvelle place
 function flip(box,draw){if(RM||!box.classList.contains('still')||!box.animate){draw();return;}
   var old={},t0=box.getBoundingClientRect().top;box.querySelectorAll('[data-pid]').forEach(function(n){old[n.dataset.pid]=n.getBoundingClientRect().top-t0;});draw();
@@ -973,11 +962,11 @@ function renderSpot(){
 }
 
 /* ---------- top du jour ---------- */
-// joueur « qui peut exploser » : d'habitude 1,8 à 3,2 tirs, déjà au moins un match sur dix à 5+, puis la plus forte proba de 5+ ce soir
-// (forme selon le modèle choisi, adversaire, temps de jeu). Contrôlé sur 2 472 matchs passés : 5+ dans 16 % des cas, 4+ dans 30 %.
+// joueur « qui peut exploser » : d'habitude 1,8 à 3,2 tirs, déjà au moins un match sur dix à 5+, puis le plus haut score = proba de 5+ ce soir × (moyenne des 10 derniers ÷ moyenne de la saison)²
+// (la forme pèse très lourd, à la demande de Benjamin). Contrôlé sur 2 472 matchs passés : 5+ dans 14,6 % des cas, 4+ dans 28,3 % ; sans ce poids : 16,0 % et 30,2 %.
 function boomPick(g){var best=null;
   function scan(min5){[g.home,g.away].forEach(function(a){var t=teamCtx(a,a===g.home?g.away:g.home,g.date);t.players.forEach(function(p){
-    if(!posOk(p.pos)||p.gp<15||p.avg<1.8||p.avg>=3.2||p.lines[4].season<min5||missed(p))return;if(!best||p.lines[4].p>best.p.lines[4].p)best={p:p,team:a,t:t};});});}
+    if(!posOk(p.pos)||p.gp<15||p.avg<1.8||p.avg>=3.2||p.lines[4].season<min5||missed(p))return;var fo=p.avg10/p.avg,sc=p.lines[4].p*fo*fo;if(!best||sc>best.sc)best={p:p,team:a,t:t,sc:sc,fo:fo};});});}
   scan(.1);if(!best)scan(0);return best;}
 function renderPhares(){
   var box=$('phares');box.textContent='';var n=0;
@@ -988,7 +977,7 @@ function renderPhares(){
     var bet=el('div','bet');[[L,'5+ tirs'],[L4,'4+ tirs']].forEach(function(x){var d=el('div','bm');d.appendChild(el('small',null,x[1]));d.appendChild(el('b',null,pct(x[0].p)));d.appendChild(el('small',null,'cote juste '+(x[0].fair?x[0].fair.toFixed(2):'—')));bet.appendChild(d);});c.appendChild(bet);
     var bx=el('div','boxes');p.last10.forEach(function(v){bx.appendChild(el('div','bx'+(v>=5?' boom':(v>=4?' ok':' lo')),String(v)));});c.appendChild(bx);
     var f=el('div','facts');[[p.avg.toFixed(1),'tirs/match'],[p.avg10.toFixed(1),'10 der.'],[big+'/'+p.gp,'fois 5+'],[p.toiExp?mmss(p.toiExp):'—','jeu prévu']].forEach(function(a){var d=el('div');d.appendChild(el('b',null,a[0]));d.appendChild(el('small',null,a[1]));f.appendChild(d);});c.appendChild(f);
-    var why=el('div','why');if(p.avg10>=p.avg*1.1)why.appendChild(el('span',null,'📈 en forme'));
+    var why=el('div','why');var fp=Math.round((b.fo-1)*100);why.appendChild(el('span',null,fp>=5?'📈 forme +'+fp+' %':(fp<=-5?'📉 forme −'+(-fp)+' %':'forme stable')));
     if(b.t.oppRank&&b.t.oppRank<=10)why.appendChild(el('span',null,'🎯 '+b.t.opp+' concède beaucoup ('+b.t.oppRank+'e)'));
     if(p.toiRatio&&p.toiRatio>=1.08)why.appendChild(el('span',null,'⬆ temps de jeu en hausse'));if(b.t.tired)why.appendChild(el('span',null,'⚠ 2e match en 2 jours'));
     if(b.t.oppRank>=23)why.appendChild(el('span',null,'🧱 '+b.t.opp+' concède peu ('+b.t.oppRank+'e)'));if(why.childNodes.length)c.appendChild(why);
@@ -1018,16 +1007,6 @@ function renderTop(){
     tr.appendChild(el('td','hide-sm',x[1]+' vs '+x[2]));var ts=el('td','num'),sb=el('span','pctb',String(r[4]));sb.style.background=r[4]>=k?'var(--good-bg)':'var(--bad-bg)';sb.style.color=r[4]>=k?'#86efac':'#fca5a5';ts.appendChild(sb);tr.appendChild(ts);
     tr.appendChild(el('td','num',String(r[5])));tr.appendChild(el('td','num hide-sm',mmss(r[7])));tb.appendChild(tr);});
   if(!rows.length){var tr=el('tr'),td=el('td','empty','Pas encore de feuille de match pour ce jour.');td.colSpan=5;tr.appendChild(td);tb.appendChild(tr);}
-}
-
-function renderDef(){
-  var tb=$('defBody');tb.textContent='';var on={};games().forEach(function(g){on[g.away]=1;on[g.home]=1;});
-  var v=S.P.defenses.map(function(d){return d.shotsAgainst;}),mx=Math.max.apply(null,v),mn=Math.min.apply(null,v),sp=(mx-mn)||1;
-  S.P.defenses.forEach(function(d,i){var tr=el('tr');tr.style.animationDelay=(i*15)+'ms';tr.appendChild(el('td',null,String(d.rank)));
-    var td0=el('td'),c=el('div','tcell');c.appendChild(teamBadge(d.team,'sm'));c.appendChild(el('span',on[d.team]?'today':null,tName(d.team)));td0.appendChild(c);tr.appendChild(td0);
-    tr.appendChild(el('td','num',d.shotsAgainst.toFixed(1)));tr.appendChild(el('td','num','×'+d.factor.toFixed(2)));
-    var td=el('td'),bar=el('div','bar');bar.style.width='0';td.appendChild(bar);tr.appendChild(td);tb.appendChild(tr);
-    onSee(tr,function(w){setTimeout(function(){bar.style.width=Math.round(15+(d.shotsAgainst-mn)/sp*85)+'%';},w);});});
 }
 
 /* ---------- classement des temps de jeu ---------- */
@@ -1265,15 +1244,15 @@ function renderSuivi(){var box=$('suivi');box.textContent='';var MN={saison:'Sai
   box.appendChild(c);}
 function renderCurrent(keepScroll){
   var y=window.scrollY;setStill(keepScroll);S.gid=curGame()?curGame().id:null;setHash();var g=curGame(),dayUp=games().some(upcoming);
-  $('globalCtl').classList.toggle('hidden',S.tab==='defenses'||S.tab==='suivi');$('days').classList.toggle('hidden',S.tab==='suivi');$('sort').classList.toggle('hidden',S.tab!=='matchs');['mkSeg','mkSel'].forEach(function(id){$(id).classList.toggle('hidden',S.tab==='toi');});
+  $('globalCtl').classList.toggle('hidden',S.tab==='suivi');$('days').classList.toggle('hidden',S.tab==='suivi');$('sort').classList.toggle('hidden',S.tab!=='matchs');['mkSeg','mkSel'].forEach(function(id){$(id).classList.toggle('hidden',S.tab==='toi');});
   $('hero').classList.toggle('hidden',S.tab!=='matchs');renderSegs();
   if(S.tab==='matchs'){renderHero();renderFavs();$('spot').classList.toggle('hidden',!dayUp);if(dayUp)renderSpot();renderGames();renderMatchup();renderCmp();renderTeams();}
-  else if(S.tab==='top'){renderCmpTop();flip($('topBody'),renderTop);}else if(S.tab==='defenses')renderDef();else if(S.tab==='toi')flip($('toiBody'),renderToi);else if(S.tab==='suivi')renderSuivi();
+  else if(S.tab==='top'){renderCmpTop();flip($('topBody'),renderTop);}else if(S.tab==='toi')flip($('toiBody'),renderToi);else if(S.tab==='suivi')renderSuivi();
   if(keepScroll)window.scrollTo(0,y);
 }
 function renderAll(){renderCurrent(true);}
 function setTab(name){S.tab=name;document.querySelectorAll('.tab').forEach(function(b){b.classList.toggle('on',b.dataset.tab===name);});
-  ['matchs','top','defenses','toi','suivi'].forEach(function(v){var s=$('v-'+v);s.classList.toggle('hidden',v!==name);if(v===name){s.style.animation='none';void s.offsetWidth;s.style.animation='';}});
+  ['matchs','top','toi','suivi'].forEach(function(v){var s=$('v-'+v);s.classList.toggle('hidden',v!==name);if(v===name){s.style.animation='none';void s.offsetWidth;s.style.animation='';}});
   moveInk();renderCurrent();window.scrollTo({top:0,behavior:RM?'auto':'smooth'});}
 document.querySelectorAll('.tab').forEach(function(b){b.addEventListener('click',function(){setTab(b.dataset.tab);});});
 $('posSel').addEventListener('change',function(){S.pos=this.value;renderAll();});
