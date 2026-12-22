@@ -1,0 +1,42 @@
+name: Compositions avant match
+
+# Dans les 2 h 30 avant un match, controle les compositions toutes les 10 minutes (minutes 5, 15, 25...).
+# GitHub lance les taches planifiees avec du retard : une fois lancee, celle-ci reste donc active jusqu'au
+# dernier coup d'envoi. Sans match proche, elle s'arrete aussitot.
+on:
+  schedule:
+    - cron: "3,18,33,48 14-23 * * *"
+    - cron: "3,18,33,48 0-3 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: compositions
+  cancel-in-progress: false
+
+jobs:
+  compos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Controler et enregistrer
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in $(seq 1 32); do
+            git fetch -q origin main && git reset -q --hard origin/main
+            python scripts/update.py --mode live || echo "Echec, nouvel essai au prochain passage"
+            git add docs/live.json
+            if ! git diff --cached --quiet; then
+              git commit -q -m "Compositions du $(date -u +%Y-%m-%d\ %H:%M) UTC"
+              git pull -q --rebase -X theirs origin main || git rebase --abort || true
+              git push -q || echo "Envoi refuse, nouvel essai au prochain passage"
+            fi
+            python scripts/update.py --mode wait || break
+          done
