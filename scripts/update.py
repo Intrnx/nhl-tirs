@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Mise a jour des donnees du site « Tirs cadres NHL ».
 
-Deux modes :
+Modes :
   python scripts/update.py --mode full   stats des joueurs (docs/players.json) + calendrier/resultats
   python scripts/update.py --mode live   calendrier sur 11 jours et tirs cadres des matchs termines
                                          ou en cours (docs/live.json)
+  python scripts/update.py --mode wait   attend le prochain controle des compositions (workflow update-compos.yml)
+
+Compositions du soir (cle « lu » de live.json) : compositions probables de NHL.com, puis absents officiels
+de l'API NHL un peu avant le match. Si la page est illisible, le reste de la mise a jour continue sans elle.
 
 Source : API publique de la NHL (api-web.nhle.com). Aucune dependance externe.
 
@@ -17,12 +21,14 @@ Modele (calcule dans la page, a partir de players.json) :
 Ce fichier contient aussi le modele des tirs cadres en Python : il sert au controle automatique (backtest) et aux tests.
 """
 import argparse
+import html as htmllib
 import json
 import math
 import os
 import re
 import sys
 import time
+import unicodedata
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -32,6 +38,7 @@ except ImportError:  # Python < 3.9
     ZoneInfo = None
 
 API = "https://api-web.nhle.com/v1"
+LINEUPS_URL = "https://www.nhl.com/news/nhl-lineup-projections-2026-27-season"  # a changer chaque saison
 DOCS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs")
 PLAYERS_OUT = os.path.join(DOCS, "players.json")
 LIVE_OUT = os.path.join(DOCS, "live.json")
@@ -66,6 +73,12 @@ def fetch(path, tries=3):
             if i == tries - 1:
                 raise RuntimeError(f"Echec {url}: {e}") from e
             time.sleep(2 * (i + 1))
+
+
+def fetch_text(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "nhl-tirs-cadres/2.0", "Accept": "text/html"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return r.read().decode("utf-8", "replace")
 
 
 def name_of(o):
@@ -329,10 +342,194 @@ def boxscore(gid):
             "inter": clock.get("inIntermission"), "h": side("homeTeam"), "a": side("awayTeam")}
 
 
+# ---------------------------------------------------------------- compositions du soir
+def norm(s):
+    s = unicodedata.normalize("NFD", s or "")
+    return re.sub(r"[^a-z]", "", "".join(c for c in s if not unicodedata.combining(c)).lower())
+
+
+def page_lines(page):
+    """Texte visible de la page, une ligne par bloc."""
+    page = re.sub(r"(?is)<(script|style|noscript|svg)\b.*?</\1>", " ", page)
+    page = re.sub(r"(?i)<br\s*/?>|</?(p|div|li|ul|ol|h[1-6]|section|article|tr|td|table)\b[^>]*>", "\n", page)
+    text = htmllib.unescape(re.sub(r"<[^>]+>", "", page)).replace("\xa0", " ")
+    return [x for x in (re.sub(r"\s+", " ", y).strip() for y in text.split("\n")) if x]
+
+
+def split_names(txt):
+    """'A B (upper body), C D' -> [('A B', 'upper body'), ('C D', '')]"""
+    out = []
+    for x in re.split(r",\s*(?![^()]*\))", txt):
+        m = re.match(r"\s*([^()]+?)\s*(?:\(([^)]*)\))?\s*\.?\s*$", x)
+        if m and norm(m.group(1)) not in ("", "none"):
+            out.append((m.group(1), (m.group(2) or "").strip()))
+    return out
+
+
+def parse_lineups(page):
+    """Page « Projected lineups » de NHL.com -> [{team, skaters, goalies, scratched, injured}] dans l'ordre de la page."""
+    teams, cur, mode = [], None, None
+    for x in page_lines(page):
+        m = re.match(r"(.{3,40}?) projected lineup$", x, re.I)
+        if m:
+            cur = {"team": m.group(1), "skaters": [], "goalies": [], "scratched": [], "injured": []}
+            teams.append(cur)
+            mode = "lines"
+            continue
+        if cur is None:
+            continue
+        m = re.match(r"(Scratched|Injured|Suspended|Status report)\s*:?\s*(.*)$", x, re.I)
+        if m:
+            mode = m.group(1).lower()
+            if mode == "status report":
+                cur = None
+                continue
+            x = m.group(2)
+        if mode == "lines":
+            names = [n.strip() for n in re.split(r"\s*(?:--|\u2013|\u2014)\s*", x) if n.strip()]
+            if len(names) > 1:
+                cur["skaters"] += [(n, "D" if len(names) == 2 and len(cur["skaters"]) >= 11 else "F") for n in names]
+            elif len(cur["skaters"]) >= 17 and len(cur["goalies"]) < 4 and len(x) < 40:
+                cur["goalies"].append(x)
+        elif x:
+            cur["scratched" if mode == "scratched" else "injured"] += split_names(x)
+            mode = "end"   # une seule ligne par rubrique
+    return teams
+
+
+def page_date(page):
+    """Date de derniere mise a jour (ou de publication) de l'article, a l'heure de New York."""
+    ds = re.findall(r'"date(?:Modified|Published)"\s*:\s*"([^"]+)"', page)
+    out = []
+    for d in ds:
+        try:
+            t = datetime.fromisoformat(d.replace("Z", "+00:00"))
+            out.append(us_today(t if t.tzinfo else t.replace(tzinfo=timezone.utc)))
+        except ValueError:
+            pass
+    return max(out) if out else None
+
+
+def roster_ids(abbr):
+    r = fetch(f"/roster/{abbr}/current")
+    full, short, pos = {}, {}, {}
+    for grp, k in (("forwards", "F"), ("defensemen", "D"), ("goalies", "G")):
+        for p in r.get(grp, []):
+            f, l = name_of(p.get("firstName")), name_of(p.get("lastName"))
+            full.setdefault(norm(f + l), []).append(p["id"])
+            short.setdefault(norm(l) + norm(f)[:1], []).append(p["id"])
+            pos[p["id"]] = k
+    return full, short, pos
+
+
+def find_id(ros, name, want=None, used=()):
+    """Joueur portant ce nom ; deux homonymes (Elias Pettersson a Vancouver) : le bon poste, sinon celui qui n'est pas deja pris."""
+    full, short, pos = ros
+    w = name.split()
+    c = full.get(norm(name)) or (short.get(norm("".join(w[1:])) + norm(w[0])[:1], []) if len(w) > 1 else [])
+    if len(c) > 1:
+        c = [i for i in c if (want is None or pos[i] == want) and i not in used]
+    return c[0] if len(c) == 1 else None
+
+
+def team_lineup(p, abbr):
+    """in = joueurs de champ alignes, out = laisses de cote, inj = [id, blessure], g = gardien, x = noms non reconnus ou ecrits deux fois
+    (le site ne declare alors absent aucun joueur manquant)."""
+    ros = roster_ids(abbr)
+    ids = [find_id(ros, n, k) for n, k in p["skaters"]]
+    goalies = []
+    for n in p["goalies"]:   # un 7e defenseur est ecrit seul sur sa ligne, comme un gardien
+        i = find_id(ros, n)
+        if i and ros[2][i] != "G":
+            ids.append(i)
+        else:
+            goalies.append(n)
+    return {"c": 0, "in": sorted({i for i in ids if i}), "x": len(ids) - len({i for i in ids if i}),
+            "out": sorted(i for i in (find_id(ros, n, None, ids) for n, _ in p["scratched"]) if i),
+            "inj": [[i, why] for i, why in ((find_id(ros, n, None, ids), w) for n, w in p["injured"]) if i],
+            "g": goalies[0] if goalies else None}
+
+
+def official(lu, scratches, dressed, now):
+    """Complete une composition probable avec les absents officiels (et la liste des joueurs alignes si elle existe).
+    ch = changements par rapport a la composition probable : [entrants, sortants] ; t = heure du passage a l'officiel."""
+    lu = dict(lu or {"in": [], "x": 0, "out": [], "inj": [], "g": None})
+    was_in, was_out, lu0_x = set(lu["in"]), set(lu["out"]), lu["x"]
+    if dressed:
+        lu["in"], lu["x"] = sorted(dressed), 0
+    elif was_in:   # un remplacant annonce qui n'est pas dans la liste officielle joue
+        lu["in"] = sorted((was_in | was_out) - set(scratches))
+    lu["out"] = sorted(scratches)
+    lu["inj"] = [x for x in lu["inj"] if x[0] not in lu["in"]]
+    if was_in:
+        new = set(lu["in"])
+        lu["ch"] = [[] if lu0_x else sorted(new - was_in), sorted(was_in - new)]
+    lu["c"], lu["t"] = 1, now.isoformat(timespec="seconds")
+    return lu
+
+
+def soon(g, now, minutes):
+    """Match du jour qui commence dans moins de « minutes » (et pas encore commence)."""
+    if g["state"] != "FUT" or not g["start"]:
+        return False
+    left = datetime.fromisoformat(g["start"].replace("Z", "+00:00")) - now
+    return timedelta(0) <= left <= timedelta(minutes=minutes)
+
+
+def lineups(now, days, names, old):
+    """({id du match: {h: compo, a: compo}} pour les matchs non termines, True si toutes les sources ont repondu).
+    old = compositions deja connues."""
+    ok = True
+    today = us_today(now).isoformat()
+    games = [g for gs in days.values() for g in gs if g["state"] not in FINISHED]
+    out = {str(g["id"]): dict(old[str(g["id"])]) for g in games if str(g["id"]) in old}
+    todays = [g for g in games if g["date"] == today and g["state"] == "FUT"]
+    try:
+        page = fetch_text(LINEUPS_URL) if todays else ""
+        found = parse_lineups(page)
+        if found and page_date(page) not in (None, us_today(now)):
+            found = []   # page de la veille
+        for a, b in zip(found, found[1:]):   # les deux equipes d'un match se suivent : exterieur puis domicile
+            for g in todays:
+                if norm(a["team"]) == norm(names.get(g["away"])) and norm(b["team"]) == norm(names.get(g["home"])):
+                    cur = out.setdefault(str(g["id"]), {})
+                    for side, p, abbr in (("a", a, g["away"]), ("h", b, g["home"])):
+                        if len(p["skaters"]) >= 17 and not cur.get(side, {}).get("c"):
+                            cur[side] = team_lineup(p, abbr)
+                            time.sleep(PAUSE)
+    except Exception as e:  # noqa: BLE001
+        # les compositions ne doivent jamais bloquer les resultats
+        ok = False
+        print(f"Compositions probables indisponibles : {e}", file=sys.stderr)
+    for g in games:
+        start = datetime.fromisoformat((g["start"] or "2100-01-01T00:00:00Z").replace("Z", "+00:00"))
+        cur = out.get(str(g["id"]), {})
+        if start - now > timedelta(hours=3) or (cur.get("h", {}).get("c") and cur.get("a", {}).get("c")):
+            continue
+        try:
+            info = fetch(f"/gamecenter/{g['id']}/right-rail").get("gameInfo") or {}
+            pbp = fetch(f"/gamecenter/{g['id']}/play-by-play")
+            for side, key in (("h", "homeTeam"), ("a", "awayTeam")):
+                scr = [p["id"] for p in (info.get(key) or {}).get("scratches") or []]
+                tid = (pbp.get(key) or {}).get("id")
+                dressed = [p["playerId"] for p in pbp.get("rosterSpots") or []
+                           if p.get("teamId") == tid and p.get("positionCode") != "G"]
+                dressed = dressed if 17 <= len(dressed) <= 19 else []
+                if (scr or dressed) and not cur.get(side, {}).get("c"):
+                    cur[side] = official(cur.get(side), scr, dressed, now)
+            if cur:
+                out[str(g["id"])] = cur
+        except Exception as e:  # noqa: BLE001
+            ok = False
+            print(f"Absents officiels indisponibles ({g['id']}) : {e}", file=sys.stderr)
+        time.sleep(PAUSE)
+    return {k: v for k, v in out.items() if v}, ok
+
+
 def update_live(now):
     today = us_today(now)
     first, last = today - timedelta(days=DAYS_BACK), today + timedelta(days=DAYS_AHEAD)
-    days = {}
+    days, names = {}, {}
     d = first
     while d <= last:
         week = fetch(f"/schedule/{d.isoformat()}").get("gameWeek", [])
@@ -340,16 +537,21 @@ def update_live(now):
             dd = day.get("date")
             if dd and first.isoformat() <= dd <= last.isoformat():
                 days[dd] = [compact_game(g, dd) for g in day.get("games", [])]
+                for g in day.get("games", []):
+                    for t in (g["homeTeam"], g["awayTeam"]):
+                        names[t["abbrev"]] = name_of(t.get("commonName"))
         d += timedelta(days=7)
         time.sleep(PAUSE)
 
-    old_box = {}
+    old_box, old_lu, old_at = {}, {}, None
     if os.path.exists(LIVE_OUT):
         try:
             with open(LIVE_OUT, encoding="utf-8") as f:
-                old_box = json.load(f).get("box", {})
+                old = json.load(f)
+            old_box, old_lu = old.get("box", {}), old.get("lu", {})
+            old_at = old.get("luAt")
         except (ValueError, OSError):
-            old_box = {}
+            pass
 
     box = {}
     for dd, games in days.items():
@@ -369,17 +571,37 @@ def update_live(now):
                     box[key] = cached
             time.sleep(PAUSE)
 
+    # heure du dernier controle des compositions : tenue a jour dans les 2 h 30 avant un match, sinon seulement s'il y a du nouveau
+    lu, lu_ok = lineups(now, days, names, old_lu)
+    near = any(soon(g, now, 150) for gs in days.values() for g in gs)
+    lu_at = now.isoformat(timespec="seconds") if lu_ok and (near or lu != old_lu) else old_at
+
     data = {
         "updated": now.isoformat(timespec="seconds"),
         "today": today.isoformat(),
         "days": [{"date": dd, "games": sorted(days[dd], key=lambda g: g["start"] or "")}
                  for dd in sorted(days)],
         "box": box,
+        "lu": lu,
+        "luAt": lu_at,
     }
     changed = write_json(LIVE_OUT, data, keep_if_same_except="updated")
     n_games = sum(len(x["games"]) for x in data["days"])
     print(f"{len(data['days'])} jours, {n_games} matchs, {len(box)} feuilles de match -> "
           f"{LIVE_OUT}{'' if changed else ' (inchange)'}")
+
+
+def wait_next(now):
+    """Avant les matchs : attend le prochain passage (minutes 5, 15, 25...), ou renvoie False si aucun match ne commence bientot."""
+    try:
+        with open(LIVE_OUT, encoding="utf-8") as f:
+            days = json.load(f).get("days", [])
+    except (ValueError, OSError):
+        return False
+    if not any(soon(g, now, 150) for d in days for g in d["games"]):
+        return False
+    time.sleep(((5 - now.minute % 10) * 60 - now.second) % 600 or 600)
+    return True
 
 
 # ---------------------------------------------------------------- Google et apercus de liens
@@ -419,9 +641,11 @@ def write_seo(now):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--mode", choices=["full", "live"], default="full")
+    ap.add_argument("--mode", choices=["full", "live", "wait"], default="full")
     args = ap.parse_args()
     now = datetime.now(timezone.utc)
+    if args.mode == "wait":
+        sys.exit(0 if wait_next(now) else 3)
     if args.mode == "full":
         update_players(now)
         write_seo(now)
