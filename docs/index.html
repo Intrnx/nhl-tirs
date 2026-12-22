@@ -904,7 +904,7 @@ function renderMatchup(){
   var dh=defBy[g.home],da=defBy[g.away],v=over?(bx&&bx.hg!=null&&bx.ag!=null?[bx.hg,bx.ag]:null):(dh&&da?[dh.shotsAgainst,da.shotsAgainst]:null);
   if(v){var q=el('div','mu-cmp'),duo=el('div','duo');q.appendChild(el('span',null,over?'Tirs cadrés du match':cap(conceded())+' par match cette saison'));
     var nb=function(x,d){var b=el('b',null,over?String(x):x.toFixed(1));if(!over)b.appendChild(el('em',null,' '+d.rank+'e'));return b;};
-    v.forEach(function(x,i){var e=el('i');e.style.background=i?ca:ch;duo.appendChild(e);onSee(e,function(){requestAnimationFrame(function(){e.style.flexGrow=over?Math.max(x,.5):Math.pow(x,2)/100;});});});
+    v.forEach(function(x,i){var e=el('i');e.style.background=i?ca:ch;duo.appendChild(e);onSee(e,function(){requestAnimationFrame(function(){e.style.flexGrow=over?Math.max(x,.5):x/v[0];});});});
     q.appendChild(nb(v[0],dh));q.appendChild(duo);q.appendChild(nb(v[1],da));m.appendChild(q);}
   box.appendChild(m);countdown();
 }
