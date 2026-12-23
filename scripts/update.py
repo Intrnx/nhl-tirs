@@ -454,6 +454,7 @@ def official(lu, scratches, dressed, now):
     """Complete une composition probable avec les absents officiels (et la liste des joueurs alignes si elle existe).
     ch = changements par rapport a la composition probable : [entrants, sortants] ; t = heure du passage a l'officiel."""
     lu = dict(lu or {"in": [], "x": 0, "out": [], "inj": [], "g": None})
+    lu["pr"] = dict(lu)   # composition probable, gardee pour refaire le calcul si la liste officielle change
     was_in, was_out, lu0_x = set(lu["in"]), set(lu["out"]), lu["x"]
     if dressed:
         lu["in"], lu["x"] = sorted(dressed), 0
@@ -494,7 +495,7 @@ def lineups(now, days, names, old):
                 if norm(a["team"]) == norm(names.get(g["away"])) and norm(b["team"]) == norm(names.get(g["home"])):
                     cur = out.setdefault(str(g["id"]), {})
                     for side, p, abbr in (("a", a, g["away"]), ("h", b, g["home"])):
-                        if len(p["skaters"]) >= 17 and not cur.get(side, {}).get("c"):
+                        if len(p["skaters"]) >= 17 and (not cur.get(side, {}).get("c") or "pr" not in cur[side]):
                             cur[side] = team_lineup(p, abbr)
                             time.sleep(PAUSE)
     except Exception as e:  # noqa: BLE001
@@ -504,7 +505,8 @@ def lineups(now, days, names, old):
     for g in games:
         start = datetime.fromisoformat((g["start"] or "2100-01-01T00:00:00Z").replace("Z", "+00:00"))
         cur = out.get(str(g["id"]), {})
-        if start - now > timedelta(hours=3) or (cur.get("h", {}).get("c") and cur.get("a", {}).get("c")):
+        if start - now > timedelta(hours=3) or (
+                g["state"] != "FUT" and cur.get("h", {}).get("c") and cur.get("a", {}).get("c")):
             continue
         try:
             info = fetch(f"/gamecenter/{g['id']}/right-rail").get("gameInfo") or {}
@@ -512,11 +514,18 @@ def lineups(now, days, names, old):
             for side, key in (("h", "homeTeam"), ("a", "awayTeam")):
                 scr = [p["id"] for p in (info.get(key) or {}).get("scratches") or []]
                 tid = (pbp.get(key) or {}).get("id")
-                dressed = [p["playerId"] for p in pbp.get("rosterSpots") or []
-                           if p.get("teamId") == tid and p.get("positionCode") != "G"]
-                dressed = dressed if 17 <= len(dressed) <= 19 else []
-                if (scr or dressed) and not cur.get(side, {}).get("c"):
-                    cur[side] = official(cur.get(side), scr, dressed, now)
+                spots = [p for p in pbp.get("rosterSpots") or [] if p.get("teamId") == tid]
+                dressed = [p["playerId"] for p in spots if p.get("positionCode") != "G"]
+                if len(spots) != 20:   # avant la feuille officielle, l'API liste tout l'effectif
+                    dressed = []
+                lu = cur.get(side) or {}
+                base = lu.get("pr") if lu.get("c") else lu
+                if scr or dressed:
+                    cur[side] = official(base, scr, dressed, now)
+                    if lu.get("c"):
+                        cur[side]["t"] = lu["t"]
+                elif lu.get("c") and g["state"] == "FUT":   # liste retiree : retour a la probable
+                    cur[side] = base or {}
             if cur:
                 out[str(g["id"])] = cur
         except Exception as e:  # noqa: BLE001
