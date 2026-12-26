@@ -10,6 +10,8 @@ Modes :
 Compositions du soir (cle « lu » de live.json) : compositions probables de NHL.com, puis absents officiels
 de l'API NHL un peu avant le match. Si la page est illisible, le reste de la mise a jour continue sans elle.
 
+Cotes de victoire des equipes (cle « od ») : cotes d'avant-match publiees par l'API NHL, sans nom de bookmaker.
+
 Source : API publique de la NHL (api-web.nhle.com). Aucune dependance externe.
 
 Modele (calcule dans la page, a partir de players.json) :
@@ -60,6 +62,9 @@ DAYS_BACK, DAYS_AHEAD = 3, 7
 FINISHED = ("FINAL", "OFF")
 STARTED = ("LIVE", "CRIT", "FINAL", "OFF")
 PAUSE = 0.15
+# sources des cotes de victoire dans l'API NHL (prolongation et tirs au but compris). Les autres sont ecartees :
+# pari sur 60 minutes, ou equipes inversees.
+ODDS_IDS = (7, 8, 9)
 
 
 def fetch(path, tries=3):
@@ -535,6 +540,54 @@ def lineups(now, days, names, old):
     return {k: v for k, v in out.items() if v}, ok
 
 
+# ---------------------------------------------------------------- cotes de victoire des equipes
+def decimal_odd(v):
+    """Cote americaine en cote decimale : '+150' -> 2.5, '-200' -> 1.5 ; None si illisible."""
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return None
+    if abs(x) < 100:
+        return None
+    return 1 + (x / 100 if x > 0 else 100 / -x)
+
+
+def median(xs):
+    xs, n = sorted(xs), len(xs)
+    return (xs[(n - 1) // 2] + xs[n // 2]) / 2
+
+
+def team_odds(now, days, old):
+    """{id du match: [cote domicile, cote exterieur]}, mediane des sources. Fige au debut du match : la derniere
+    cote d'avant-match reste affichee ensuite. L'API ne donne les cotes que le jour meme."""
+    games = {str(g["id"]): g for gs in days.values() for g in gs}
+    out = {k: v for k, v in old.items() if k in games}
+    today = us_today(now)
+    for d in (today, today + timedelta(days=1)):
+        if not any(soon(g, now, 48 * 60) for g in days.get(d.isoformat(), [])):
+            continue
+        try:
+            found = fetch(f"/score/{d.isoformat()}").get("games") or []
+            for g in found:
+                key = str(g.get("id"))
+                if key not in games or not soon(games[key], now, 48 * 60) or g.get("gameState") not in ("FUT", "PRE"):
+                    continue
+                h, a = ({o.get("providerId"): decimal_odd(o.get("value")) for o in g[t].get("odds") or []}
+                        for t in ("homeTeam", "awayTeam"))
+                both = [(h[i], a[i]) for i in ODDS_IDS if h.get(i) and a.get(i) and 1 <= 1 / h[i] + 1 / a[i] <= 1.15]
+                if not both:
+                    continue
+                new = [round(median([x[i] for x in both]), 2) for i in (0, 1)]
+                was = out.get(key)   # un mouvement minuscule ne change pas le fichier
+                if not was or max(abs(x - y) for x, y in zip(new, was)) >= 0.03:
+                    out[key] = new
+        except Exception as e:  # noqa: BLE001
+            # les cotes ne doivent jamais bloquer les resultats
+            print(f"Cotes des equipes indisponibles : {e}", file=sys.stderr)
+        time.sleep(PAUSE)
+    return out
+
+
 def update_live(now):
     today = us_today(now)
     first, last = today - timedelta(days=DAYS_BACK), today + timedelta(days=DAYS_AHEAD)
@@ -552,13 +605,14 @@ def update_live(now):
         d += timedelta(days=7)
         time.sleep(PAUSE)
 
-    old_box, old_lu, old_at = {}, {}, None
+    old_box, old_lu, old_at, old_od = {}, {}, None, {}
     if os.path.exists(LIVE_OUT):
         try:
             with open(LIVE_OUT, encoding="utf-8") as f:
                 old = json.load(f)
             old_box, old_lu = old.get("box", {}), old.get("lu", {})
             old_at = old.get("luAt")
+            old_od = old.get("od") or {}
         except (ValueError, OSError):
             pass
 
@@ -593,6 +647,7 @@ def update_live(now):
         "box": box,
         "lu": lu,
         "luAt": lu_at,
+        "od": team_odds(now, days, old_od),
     }
     changed = write_json(LIVE_OUT, data, keep_if_same_except="updated")
     n_games = sum(len(x["games"]) for x in data["days"])
