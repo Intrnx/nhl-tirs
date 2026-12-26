@@ -12,18 +12,23 @@ de l'API NHL un peu avant le match. Si la page est illisible, le reste de la mis
 
 Cotes de victoire des equipes (cle « od ») : cotes d'avant-match publiees par l'API NHL, sans nom de bookmaker.
 
+Power play (docs/pp.json, puis « pu » dans live.json et « pq » dans players.json) : temps de jeu en superiorite
+numerique et joueurs sur la glace, lus dans les feuilles de match officielles de NHL.com.
+
 Source : API publique de la NHL (api-web.nhle.com). Aucune dependance externe.
 
 Modele (calcule dans la page, a partir de players.json) :
   - rythme de tir de la saison (tirs cadres par minute, matchs recents un peu plus lourds), rapproche de celui
     des joueurs du meme poste avec un temps de jeu semblable, x temps de jeu attendu
   - ajustements : adversaire, domicile ou exterieur, equipe qui a joue la veille
+  - part du temps de jeu en power play, et son evolution sur les derniers matchs
   - loi binomiale negative ; tous les reglages sont dans CF
   - buteur, passeur et decisif (but ou passe) : calcul a part, uniquement dans docs/index.html (voir EV)
 Ce fichier contient aussi le modele des tirs cadres en Python : il sert au controle automatique (backtest) et aux tests.
 """
 import argparse
 import html as htmllib
+import itertools
 import json
 import math
 import os
@@ -44,6 +49,8 @@ LINEUPS_URL = "https://www.nhl.com/news/nhl-lineup-projections-2026-27-season"  
 DOCS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs")
 PLAYERS_OUT = os.path.join(DOCS, "players.json")
 LIVE_OUT = os.path.join(DOCS, "live.json")
+PP_OUT = os.path.join(DOCS, "pp.json")
+REPORTS = "https://www.nhl.com/scores/htmlreports"
 
 MIN_GAMES = 5          # joueurs avec moins de matchs ignores
 MAX_LINE = 6           # lignes calculees : 1+ a 6+
@@ -58,6 +65,11 @@ EMP_WEIGHT = 0.25
 # reglages trouves sur 2024-25 et 2025-26, controles sur 2026-27 (memes valeurs dans docs/index.html, voir CF)
 CF = {"c": -0.012, "K": 8.7, "bF": 0.27, "bD": 0.35, "HL": 60, "HT": 3, "al": 0.77, "be": 1.09,
       "go": 0.82, "Ko": 6.4, "h": 0.016, "f": -0.025, "R": 1.104}
+# power play, attaquants (F) et defenseurs (D) : x = part habituelle du temps de jeu en PP, u = effet de cette part sur
+# le rythme du poste, v = effet d'un changement de role recent, c = recentrage
+CFPP = {"F": {"x": 0.13, "u": 1.0, "v": 0.63, "c": 0.007}, "D": {"x": 0.06, "u": 2.69, "v": 1.54, "c": -0.011}}
+PP_HL = 4              # demi-vie, en matchs, du role recent en power play
+PP_GAMES, PP_DECAY = 4, 0.6   # unites de power play : 4 derniers matchs, chacun compte 0,6 fois le suivant
 DAYS_BACK, DAYS_AHEAD = 3, 7
 FINISHED = ("FINAL", "OFF")
 STARTED = ("LIVE", "CRIT", "FINAL", "OFF")
@@ -145,9 +157,21 @@ def nb_sf(k, mu, var):
     return max(0.0, 1 - cdf)
 
 
-def base_expectation(shots, tois=None, rate_last10=None, pos_rate=None, pos=None):
+def pp_level(pt, tt, avg):
+    """(temps de PP habituel, temps de PP recent) en secondes par match, ou None s'il manque des donnees.
+    pt, tt : PP joue par le joueur et par son equipe, du plus recent au plus ancien (None = feuille absente)."""
+    ok = [(i, a, b) for i, (a, b) in enumerate(zip(pt, tt)) if a is not None and b]
+    if len(ok) < 3 or not avg:
+        return None
+    w = [0.5 ** (i / PP_HL) for i, _, _ in ok]
+    return (avg * sum(a for _, a, _ in ok) / sum(b for _, _, b in ok),
+            avg * sum(g * a for g, (_, a, _) in zip(w, ok)) / sum(g * b for g, (_, _, b) in zip(w, ok)))
+
+
+def base_expectation(shots, tois=None, rate_last10=None, pos_rate=None, pos=None, pq=None):
     """Tirs attendus avant ajustements adversaire/fatigue (listes du plus recent au plus ancien).
-    pos_rate : tirs par seconde moyens du poste ; None = ancien calcul simple (reference du controle)."""
+    pos_rate : tirs par seconde moyens du poste ; None = ancien calcul simple (reference du controle).
+    pq : temps de power play habituel et recent (voir pp_level)."""
     n = len(shots)
     ms = sum(shots) / n
     m10 = sum(shots[:10]) / len(shots[:10])
@@ -163,26 +187,31 @@ def base_expectation(shots, tois=None, rate_last10=None, pos_rate=None, pos=None
     toi_recent = sum(recent) / len(recent)
     toi_exp = TOI_RECENT * toi_recent + (1 - TOI_RECENT) * season_toi
     if pos_rate is not None:
+        pp = CFPP["D" if pos == "D" else "F"]
+        prior = adj = 1
+        if pq:
+            prior = math.exp(pp["u"] * (pq[0] / season_toi - pp["x"]))
+            adj = math.exp(pp["c"] + pp["v"] * (pq[1] - pq[0]) / season_toi)
         gs = [0.5 ** (i / CF["HL"]) for i in range(n)]
         xt = CF["K"] * season_toi
-        xs = xt * pos_rate * (season_toi / 1000) ** (CF["bD"] if pos == "D" else CF["bF"])
+        xs = xt * pos_rate * prior * (season_toi / 1000) ** (CF["bD"] if pos == "D" else CF["bF"])
         r_s = (sum(g * x for g, x in zip(gs, shots)) + xs) / (sum(g * t for g, t in zip(gs, tois)) + xt)
         r_10 = (sum(shots[:10]) + xs) / (sum(tois[:10]) + xt)
         near = [(0.5 ** (i / CF["HT"]), t) for i, t in enumerate(tois) if t >= TOI_MIN_SHARE * season_toi]
         t_near = sum(g * t for g, t in near) / sum(g for g, _ in near)
-        rate = math.exp(CF["c"]) * ((1 - w10) * r_s + w10 * r_10)
+        rate = adj * math.exp(CF["c"]) * ((1 - w10) * r_s + w10 * r_10)
         toi_exp = season_toi * (CF["al"] * t_near / season_toi + 1 - CF["al"]) ** CF["be"]
     info = {"toiSeason": round(season_toi), "toiRecent": round(toi_recent),
             "toiExp": round(toi_exp), "toiRatio": round(toi_recent / season_toi, 3)}
     return rate * toi_exp, info
 
 
-def player_model(shots, opp_factor, tired, tois=None, pos_rate=None, pos=None, home=None, gp=35):
+def player_model(shots, opp_factor, tired, tois=None, pos_rate=None, pos=None, home=None, gp=35, pq=None):
     n = len(shots)
     ms = sum(shots) / n
     last10 = shots[:10]
     m10 = sum(last10) / len(last10)
-    base, toi_info = base_expectation(shots, tois, pos_rate=pos_rate, pos=pos)
+    base, toi_info = base_expectation(shots, tois, pos_rate=pos_rate, pos=pos, pq=pq)
     opp = (1 + (opp_factor - 1) * gp / (gp + CF["Ko"])) ** CF["go"]
     side = 0 if home is None else (CF["h"] if home else -CF["h"])
     mu = base * opp * math.exp(side + (CF["f"] if tired else 0))
@@ -205,17 +234,18 @@ class Backtest:
         self.n = 0
         self.se = {"base": 0.0, "toi": 0.0, "forme": 0.0, "mixte": 0.0}
 
-    def add(self, shots, tois, pos_rate=None, pos=None):
+    def add(self, shots, tois, pos_rate=None, pos=None, pp=None):
         if not tois or any(t is None or t <= 0 for t in tois):
             return
         s, t = shots[::-1], tois[::-1]  # ordre chronologique
         for i in range(15, len(s)):
             past_s, past_t = s[:i][::-1], t[:i][::-1]
+            pq = pp_level(pp[0][-i:], pp[1][-i:], pp[2]) if pp else None
             b, _ = base_expectation(past_s)
-            bt, _ = base_expectation(past_s, past_t, pos_rate=pos_rate, pos=pos)
-            bf, _ = base_expectation(past_s, past_t, rate_last10=FORM_WEIGHT, pos_rate=pos_rate, pos=pos)
+            bt, _ = base_expectation(past_s, past_t, pos_rate=pos_rate, pos=pos, pq=pq)
+            bf, _ = base_expectation(past_s, past_t, rate_last10=FORM_WEIGHT, pos_rate=pos_rate, pos=pos, pq=pq)
             self.se["forme"] += (bf - s[i]) ** 2
-            bm, _ = base_expectation(past_s, past_t, rate_last10=MIX_WEIGHT, pos_rate=pos_rate, pos=pos)
+            bm, _ = base_expectation(past_s, past_t, rate_last10=MIX_WEIGHT, pos_rate=pos_rate, pos=pos, pq=pq)
             self.se["mixte"] += (bm - s[i]) ** 2
             self.se["base"] += (b - s[i]) ** 2
             self.se["toi"] += (bt - s[i]) ** 2
@@ -228,6 +258,161 @@ class Backtest:
                 "errToi": round(self.se["toi"] / self.n, 4),
                 "errForme": round(self.se["forme"] / self.n, 4),
                 "errMixte": round(self.se["mixte"] / self.n, 4)}
+
+
+# ---------------------------------------------------------------- power play
+def report(kind, gid):
+    """Feuille de match officielle de NHL.com : ES = temps de jeu par situation, PL = deroule avec les joueurs sur la glace."""
+    y = int(gid) // 1000000
+    req = urllib.request.Request(f"{REPORTS}/{y}{y + 1}/{kind}{int(gid) % 1000000:06d}.HTM",
+                                 headers={"User-Agent": "nhl-tirs-cadres/2.0"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return r.read().decode("latin-1")
+
+
+def pp_times(page):
+    """[visiteur, domicile] : {numero: secondes jouees en power play}"""
+    out, side = [{}, {}], -1
+    for row in re.findall(r"(?is)<tr[^>]*>(.*?)</tr>", page):
+        c = [re.sub(r"<[^>]+>|&nbsp;", "", x).strip() for x in re.findall(r"(?is)<td[^>]*>(.*?)</td>", row)]
+        if c[1:4] == ["G", "A", "P"]:
+            side += 1
+        elif (side in (0, 1) and len(c) > 14 and c[0].isdigit() and c[1] in ("C", "L", "R", "D")
+              and toi_sec(c[9]) is not None):
+            out[side][int(c[0])] = toi_sec(c[12]) or 0
+    return out
+
+
+def pp_fives(page):
+    """[visiteur, domicile] : {(5 numeros): nombre d'actions ou ces 5 joueurs etaient ensemble en power play}"""
+    out = [{}, {}]
+    for row in re.split(r'<tr id="PL-\d+"', page)[1:]:
+        if not re.search(r">\s*(PP|SH)\s*</td>", row):
+            continue
+        cells = re.split(r'<td class="[^"]*">\s*(?=<table)', row)[1:3]
+        ice = [tuple(sorted(int(n) for pos, n in re.findall(r'title="(\w+)[^"]*">\s*(\d+)\s*</font>', c)
+                            if pos != "Goalie")) for c in cells]
+        if len(ice) == 2:
+            for i in (0, 1):
+                if len(ice[i]) == 5 and len(ice[1 - i]) in (3, 4):
+                    out[i][ice[i]] = out[i].get(ice[i], 0) + 1
+    return out
+
+
+def load_pp():
+    try:
+        with open(PP_OUT, encoding="utf-8") as f:
+            return json.load(f)
+    except (ValueError, OSError):
+        return {}
+
+
+def update_pp(gids):
+    """Complete docs/pp.json avec les matchs manquants :
+    {id du match: {d: date, t: {equipe: {p: {joueur: secondes de PP}, u: [[5 joueurs, nombre d'actions]]}}}}"""
+    data = {k: v for k, v in load_pp().items() if k in gids}
+    fails = 0
+    for gid in sorted(gids - set(data)):
+        if fails >= 10:   # NHL.com indisponible : on reessaiera a la prochaine mise a jour
+            break
+        try:
+            bx = fetch(f"/gamecenter/{gid}/boxscore")
+            if bx.get("gameState") not in FINISHED:
+                continue
+            times, fives = pp_times(report("ES", gid)), pp_fives(report("PL", gid))
+            teams = {}
+            for i, key in enumerate(("awayTeam", "homeTeam")):
+                grp = bx["playerByGameStats"][key]
+                ids = {x["sweaterNumber"]: x["playerId"] for x in grp["forwards"] + grp["defense"]}
+                teams[bx[key]["abbrev"]] = {
+                    "p": {str(ids[n]): t for n, t in times[i].items() if n in ids},
+                    "u": [[[ids[n] for n in five], c] for five, c in fives[i].items() if all(n in ids for n in five)]}
+            if all(len(t["p"]) >= 15 for t in teams.values()):
+                data[gid] = {"d": bx.get("gameDate"), "t": teams}
+        except Exception as e:  # noqa: BLE001
+            # le power play ne doit jamais bloquer les stats
+            fails += 1
+            print(f"Power play indisponible ({gid}) : {e}", file=sys.stderr)
+        time.sleep(PAUSE)
+    data = dict(sorted(data.items()))
+    with open(PP_OUT, "w", encoding="utf-8") as f:   # un match par ligne
+        f.write("{" + ",\n".join(f'"{k}":{json.dumps(v, separators=(",", ":"))}' for k, v in data.items()) + "}\n")
+    return data
+
+
+def pp_history(pp):
+    """{equipe: [match du plus recent au plus ancien]}"""
+    out = {}
+    for _, g in sorted(pp.items(), key=lambda x: (x[1]["d"] or "", x[0]), reverse=True):
+        for abbr, t in g["t"].items():
+            out.setdefault(abbr, []).append({"p": {int(k): v for k, v in t["p"].items()}, "u": t["u"]})
+    return out
+
+
+def pp_units(hist, avail=None):
+    """Les deux unites probables, [[1re], [2e]], parmi les joueurs disponibles (sinon ceux du dernier match).
+    Les 10 joueurs qui ont la plus grosse part du power play recent, separes selon qui joue avec qui."""
+    if not hist:
+        return None
+    last = hist[:PP_GAMES]
+    avail = set(avail or last[0]["p"])
+    share, pairs = {}, {}
+    for p in avail:
+        mine = last if any(p in g["p"] for g in last) else [g for g in hist if p in g["p"]][:PP_GAMES]   # de retour
+        played = [(PP_DECAY ** i, g["p"][p], sum(g["p"].values()) / 5) for i, g in enumerate(mine) if p in g["p"]]
+        num = sum(w * a for w, a, _ in played)
+        if num > 0:
+            share[p] = num / (sum(w * b for w, _, b in played) + 60)
+        if mine is not last:   # ses liens comptent double, pour qu'il reprenne la place de son remplacant
+            for i, g in enumerate(mine):
+                for five, c in g["u"]:
+                    for q in five if p in five else ():
+                        if q != p:
+                            pairs[frozenset((p, q))] = pairs.get(frozenset((p, q)), 0) + 2 * PP_DECAY ** i * c
+    for i, g in enumerate(last):
+        for five, c in g["u"]:
+            for q in itertools.combinations(five, 2):
+                pairs[frozenset(q)] = pairs.get(frozenset(q), 0) + PP_DECAY ** i * c
+    top = sorted(share, key=lambda p: (-share[p], p))[:10]
+    if len(top) < 10:
+        return [top[:5], top[5:]] if len(top) >= 5 else None
+    best = None
+    for four in itertools.combinations(top[1:], 4):
+        one = (top[0],) + four
+        two = tuple(p for p in top if p not in one)
+        v = sum(pairs.get(frozenset(q), 0) for u in (one, two) for q in itertools.combinations(u, 2))
+        v += 0.001 * sum(share[p] for p in one)
+        if best is None or v > best[0]:
+            best = (v, one, two)
+    return [list(u) for u in sorted(best[1:], key=lambda u: -sum(share[p] for p in u))]
+
+
+def pp_tonight(days, lu, old):
+    """{id du match: {h: unites, a: unites}} des matchs non termines ; fige au debut du match."""
+    hist, out = pp_history(load_pp()), {}
+    for games in days.values():
+        for g in games:
+            key = str(g["id"])
+            if g["state"] in FINISHED:
+                continue
+            if g["state"] != "FUT" and key in old:
+                out[key] = old[key]
+                continue
+            both = {}
+            for side, abbr in (("h", g["home"]), ("a", g["away"])):
+                h, l = hist.get(abbr), (lu.get(key) or {}).get(side) or {}
+                if not h:
+                    continue
+                avail = set(l.get("in") or [])
+                if len(avail) < 18:   # composition inconnue ou incomplete : dernier match, sans les absents annonces
+                    avail |= set(h[0]["p"])
+                    avail -= set(l.get("out") or []) | {x[0] for x in l.get("inj") or []}
+                u = pp_units(h, avail)
+                if u:
+                    both[side] = u
+            if both:
+                out[key] = both
+    return out
 
 
 # ---------------------------------------------------------------- stats des joueurs
@@ -248,7 +433,7 @@ def update_players(now):
     league_ga = sum(ga.values()) / len(ga)
     ga_rank = {a: i + 1 for i, (a, _) in enumerate(sorted(ga.items(), key=lambda x: -x[1]))}
 
-    players, rosters, backtest = {}, {}, Backtest()
+    players, rosters, backtest, logs = {}, {}, Backtest(), {}
     for abbr in sorted(teams):
         roster = fetch(f"/roster/{abbr}/current")
         rosters[abbr] = []
@@ -282,7 +467,20 @@ def update_players(now):
                 "o": [x.get("opponentAbbrev") for x in log[:10]],
             }
             rosters[abbr].append(pid)
+            logs[str(pid)] = [(str(x.get("gameId")), x.get("teamAbbrev")) for x in log]
         time.sleep(PAUSE)
+
+    # power play : temps joue par le joueur et par son equipe a chaque match
+    pp = update_pp({gid for x in logs.values() for gid, _ in x})
+    team_pp = {(gid, a): sum(t["p"].values()) / 5 for gid, g in pp.items() for a, t in g["t"].items()}
+    pp_avg = sum(team_pp.values()) / len(team_pp) if team_pp else 0
+    pp_lists = {}
+    for pid, x in logs.items():
+        pt = [pp[gid]["t"].get(a, {}).get("p", {}).get(pid) if gid in pp else None for gid, a in x]
+        pp_lists[pid] = (pt, [team_pp.get(k) for k in x], pp_avg)
+        q = pp_level(*pp_lists[pid])
+        if q:
+            players[pid]["pq"] = [round(v) for v in q]   # secondes de PP par match : saison, derniers matchs
 
     # rythme moyen par poste (defenseurs / attaquants), puis controle automatique des modeles
     tot = {True: [0, 0], False: [0, 0]}
@@ -290,9 +488,9 @@ def update_players(now):
         if p["m"]:
             tot[p["pos"] == "D"][0] += sum(p["s"])
             tot[p["pos"] == "D"][1] += sum(p["m"])
-    for p in players.values():
+    for pid, p in players.items():
         a, b = tot[p["pos"] == "D"]
-        backtest.add(p["s"], p["m"], a / b if b else None, p["pos"])
+        backtest.add(p["s"], p["m"], a / b if b else None, p["pos"], pp_lists[pid])
 
     data = {
         "updated": now.isoformat(timespec="seconds"),
@@ -325,23 +523,31 @@ def compact_game(g, date):
 
 
 def boxscore(gid):
-    """Tirs cadres de chaque joueur : [id, numero, poste, nom, tirs cadres, buts, passes, temps de jeu (s)]."""
+    """Tirs cadres de chaque joueur : [id, numero, poste, nom, tirs cadres, buts, passes, temps de jeu (s), power play (s)]."""
     bx = fetch(f"/gamecenter/{gid}/boxscore")
     pbs = bx.get("playerByGameStats", {})
+    try:
+        times = pp_times(report("ES", gid))
+    except Exception as e:  # noqa: BLE001
+        times = [{}, {}]
+        print(f"Power play indisponible ({gid}) : {e}", file=sys.stderr)
+    has_pp = all(len(t) >= 15 for t in times)
 
     def side(key):
+        pp = times[0 if key == "awayTeam" else 1]
         out = []
         for grp in ("forwards", "defense"):
             for x in pbs.get(key, {}).get(grp, []):
                 sog = x.get("sog", x.get("shots"))
                 out.append([x.get("playerId"), x.get("sweaterNumber"), x.get("position"), name_of(x.get("name")),
-                            sog if sog is not None else 0, x.get("goals", 0), x.get("assists", 0), toi_sec(x.get("toi"))])
+                            sog if sog is not None else 0, x.get("goals", 0), x.get("assists", 0), toi_sec(x.get("toi"))]
+                           + ([pp.get(x.get("sweaterNumber"), 0)] if has_pp else []))
         out.sort(key=lambda r: (-(r[4] or 0), -(r[7] or 0)))
         return out
 
     per = bx.get("periodDescriptor") or {}
     clock = bx.get("clock") or {}
-    return {"s": bx.get("gameState"), "hs": bx.get("homeTeam", {}).get("score"), "as": bx.get("awayTeam", {}).get("score"),
+    return {"s": bx.get("gameState"), "pp": int(has_pp), "hs": bx.get("homeTeam", {}).get("score"), "as": bx.get("awayTeam", {}).get("score"),
             "hg": bx.get("homeTeam", {}).get("sog"), "ag": bx.get("awayTeam", {}).get("sog"),
             "per": per.get("number"), "pt": per.get("periodType"), "clk": clock.get("timeRemaining"),
             "inter": clock.get("inIntermission"), "h": side("homeTeam"), "a": side("awayTeam")}
@@ -605,7 +811,7 @@ def update_live(now):
         d += timedelta(days=7)
         time.sleep(PAUSE)
 
-    old_box, old_lu, old_at, old_od = {}, {}, None, {}
+    old_box, old_lu, old_at, old_od, old_pu = {}, {}, None, {}, {}
     if os.path.exists(LIVE_OUT):
         try:
             with open(LIVE_OUT, encoding="utf-8") as f:
@@ -613,6 +819,7 @@ def update_live(now):
             old_box, old_lu = old.get("box", {}), old.get("lu", {})
             old_at = old.get("luAt")
             old_od = old.get("od") or {}
+            old_pu = old.get("pu") or {}
         except (ValueError, OSError):
             pass
 
@@ -623,7 +830,7 @@ def update_live(now):
                 continue
             key = str(g["id"])
             cached = old_box.get(key)
-            if cached and cached.get("s") in FINISHED and g["state"] in FINISHED:
+            if cached and cached.get("s") in FINISHED and g["state"] in FINISHED and cached.get("pp"):
                 box[key] = cached
                 continue
             try:
@@ -639,6 +846,12 @@ def update_live(now):
     near = any(soon(g, now, 150) for gs in days.values() for g in gs)
     lu_at = now.isoformat(timespec="seconds") if lu_ok and (near or lu != old_lu) else old_at
 
+    try:
+        pu = pp_tonight(days, lu, old_pu)
+    except Exception as e:  # noqa: BLE001
+        pu = old_pu
+        print(f"Unites de power play indisponibles : {e}", file=sys.stderr)
+
     data = {
         "updated": now.isoformat(timespec="seconds"),
         "today": today.isoformat(),
@@ -648,6 +861,7 @@ def update_live(now):
         "lu": lu,
         "luAt": lu_at,
         "od": team_odds(now, days, old_od),
+        "pu": pu,
     }
     changed = write_json(LIVE_OUT, data, keep_if_same_except="updated")
     n_games = sum(len(x["games"]) for x in data["days"])
