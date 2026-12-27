@@ -15,6 +15,9 @@ Cotes de victoire des equipes (cle « od ») : cotes d'avant-match publiees par 
 Power play (docs/pp.json, puis « pu » dans live.json et « pq » dans players.json) : temps de jeu en superiorite
 numerique et joueurs sur la glace, lus dans les feuilles de match officielles de NHL.com.
 
+Lignes (docs/lines.json, puis « ln » dans players.json et dans les compositions de live.json) : lignes annoncees avant
+chaque match par NHL.com. La page compare la ligne annoncee ce soir a celles des derniers matchs du joueur.
+
 Source : API publique de la NHL (api-web.nhle.com). Aucune dependance externe.
 
 Modele (calcule dans la page, a partir de players.json) :
@@ -36,6 +39,7 @@ import re
 import sys
 import time
 import unicodedata
+import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -50,6 +54,8 @@ DOCS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs")
 PLAYERS_OUT = os.path.join(DOCS, "players.json")
 LIVE_OUT = os.path.join(DOCS, "live.json")
 PP_OUT = os.path.join(DOCS, "pp.json")
+LINES_OUT = os.path.join(DOCS, "lines.json")
+PREVIEWS = "https://www.nhl.com/news"
 REPORTS = "https://www.nhl.com/scores/htmlreports"
 
 MIN_GAMES = 5          # joueurs avec moins de matchs ignores
@@ -70,6 +76,9 @@ CF = {"c": -0.012, "K": 8.7, "bF": 0.27, "bD": 0.35, "HL": 60, "HT": 3, "al": 0.
 CFPP = {"F": {"x": 0.13, "u": 1.0, "v": 0.63, "c": 0.007}, "D": {"x": 0.06, "u": 2.69, "v": 1.54, "c": -0.011}}
 PP_HL = 4              # demi-vie, en matchs, du role recent en power play
 PP_GAMES, PP_DECAY = 4, 0.6   # unites de power play : 4 derniers matchs, chacun compte 0,6 fois le suivant
+# temps de jeu moyen (secondes) par ligne d'attaque et par paire de defense : memes valeurs dans docs/index.html, voir LN
+LINE_TOI = {"F": (1110, 1002, 870, 684), "D": (1344, 1218, 966, 900)}
+LINE_MIN = 3           # lignes connues sur au moins 3 matchs du joueur, sinon pas d'ajustement
 DAYS_BACK, DAYS_AHEAD = 3, 7
 FINISHED = ("FINAL", "OFF")
 STARTED = ("LIVE", "CRIT", "FINAL", "OFF")
@@ -415,6 +424,92 @@ def pp_tonight(days, lu, old):
     return out
 
 
+# ---------------------------------------------------------------- lignes annoncees avant les matchs
+def slug(name):
+    s = unicodedata.normalize("NFD", name).encode("ascii", "ignore").decode().lower().replace(".", "")
+    return re.sub(r"[^a-z0-9]+", "-", s).strip("-")
+
+
+def line_ids(team, find):
+    """{F: [4 lignes], D: [3 paires ou plus]} en identifiants (None = nom non reconnu), ou None si la liste est inhabituelle.
+    find(nom, poste) -> identifiant."""
+    out = {"F": [], "D": []}
+    for k, names in team["lines"]:
+        out[k].append([find(n, k) for n in names])
+    return out if len(out["F"]) == 4 and len(out["D"]) >= 3 else None
+
+
+def load_lines():
+    try:
+        with open(LINES_OUT, encoding="utf-8") as f:
+            return json.load(f)
+    except (ValueError, OSError):
+        return {}
+
+
+def update_lines(gids, full_names, today):
+    """Complete docs/lines.json avec l'article d'avant-match de NHL.com de chaque match manquant :
+    {id du match: {d: date, t: {equipe: {F: [[ids]], D: [[ids]]}}}}. Sans article au bout de 3 jours, t reste vide."""
+    data = {k: v for k, v in load_lines().items() if k in gids}
+    fails = 0
+    for gid in sorted(gids - set(data)):
+        if fails >= 10:
+            break
+        try:
+            bx = fetch(f"/gamecenter/{gid}/boxscore")
+            if bx.get("gameState") not in FINISHED:
+                continue
+            d, teams = datetime.fromisoformat(bx["gameDate"]).date(), {}
+            away, home = (full_names[bx[k]["abbrev"]] for k in ("awayTeam", "homeTeam"))
+            try:
+                found = parse_lineups(fetch_text(
+                    f"{PREVIEWS}/{slug(away)}-{slug(home)}-game-preview-{d.strftime('%B').lower()}-{d.day}-{d.year}"))
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    raise
+                found = []
+            for key, t in zip(("awayTeam", "homeTeam"), found if len(found) == 2 else []):
+                ros = ({}, {}, {})   # joueurs de la feuille de match : « J. Boqvist »
+                for grp, k in (("forwards", "F"), ("defense", "D")):
+                    for x in bx["playerByGameStats"][key][grp]:
+                        w = name_of(x.get("name")).split()
+                        ros[1].setdefault(norm("".join(w[1:])) + norm(w[0])[:1], []).append(x["playerId"])
+                        ros[2][x["playerId"]] = k
+                ln = line_ids(t, lambda n, k: find_id(ros, n, k))
+                if ln:
+                    teams[bx[key]["abbrev"]] = ln
+            if teams or (today - d).days > 3:
+                data[gid] = {"d": bx["gameDate"], "t": teams}
+        except Exception as e:  # noqa: BLE001
+            # les lignes ne doivent jamais bloquer les stats
+            fails += 1
+            print(f"Lignes indisponibles ({gid}) : {e}", file=sys.stderr)
+        time.sleep(PAUSE)
+    data = dict(sorted(data.items()))
+    with open(LINES_OUT, "w", encoding="utf-8") as f:   # un match par ligne
+        f.write("{" + ",\n".join(f'"{k}":{json.dumps(v, separators=(",", ":"))}' for k, v in data.items()) + "}\n")
+    return data
+
+
+def line_ref(pid, log, tois, lines):
+    """[role habituel, derniere ligne, poste] : moyenne du logarithme du temps de jeu type de ses lignes annoncees, lissee
+    comme le temps de jeu prevu (demi-vie de 3 matchs + saison). log = [(id du match, equipe)] du plus recent au plus ancien."""
+    if not tois or any(not t for t in tois):
+        return None
+    avg, seen = sum(tois) / len(tois), []
+    for i, ((gid, abbr), toi) in enumerate(zip(log, tois)):
+        ln = lines.get(gid, {}).get("t", {}).get(abbr)
+        if ln and toi >= TOI_MIN_SHARE * avg:
+            seen += [(i, k, r) for k in "FD" for r, ids in enumerate(ln[k]) if pid in ids][:1]
+    seen = [x for x in seen if x[1] == seen[0][1]]
+    if len(seen) < LINE_MIN:
+        return None
+    v = [math.log(LINE_TOI[k][min(r, 3)]) for _, k, r in seen]
+    w = [0.5 ** (i / CF["HT"]) for i, _, _ in seen]
+    ref = CF["al"] * sum(a * b for a, b in zip(w, v)) / sum(w) + (1 - CF["al"]) * sum(v) / len(v)
+    return [round(ref, 3), seen[0][2], seen[0][1]]
+
+
 # ---------------------------------------------------------------- stats des joueurs
 def update_players(now):
     standings = fetch("/standings/now")["standings"]
@@ -481,6 +576,14 @@ def update_players(now):
         q = pp_level(*pp_lists[pid])
         if q:
             players[pid]["pq"] = [round(v) for v in q]   # secondes de PP par match : saison, derniers matchs
+
+    # lignes annoncees avant chaque match : role habituel de chaque joueur
+    lines = update_lines({gid for x in logs.values() for gid, _ in x},
+                         {a: name_of(t.get("teamName")) for a, t in teams.items()}, us_today(now))
+    for pid, x in logs.items():
+        ln = line_ref(int(pid), x, players[pid]["m"], lines)
+        if ln:
+            players[pid]["ln"] = ln
 
     # rythme moyen par poste (defenseurs / attaquants), puis controle automatique des modeles
     tot = {True: [0, 0], False: [0, 0]}
@@ -583,7 +686,7 @@ def parse_lineups(page):
     for x in page_lines(page):
         m = re.match(r"(.{3,40}?) projected lineup$", x, re.I)
         if m:
-            cur = {"team": m.group(1), "skaters": [], "goalies": [], "scratched": [], "injured": []}
+            cur = {"team": m.group(1), "skaters": [], "lines": [], "goalies": [], "scratched": [], "injured": []}
             teams.append(cur)
             mode = "lines"
             continue
@@ -599,7 +702,9 @@ def parse_lineups(page):
         if mode == "lines":
             names = [n.strip() for n in re.split(r"\s*(?:--|\u2013|\u2014)\s*", x) if n.strip()]
             if len(names) > 1:
-                cur["skaters"] += [(n, "D" if len(names) == 2 and len(cur["skaters"]) >= 11 else "F") for n in names]
+                k = "D" if len(names) == 2 and len(cur["skaters"]) >= 11 else "F"
+                cur["skaters"] += [(n, k) for n in names]
+                cur["lines"].append((k, names))
             elif len(cur["skaters"]) >= 17 and len(cur["goalies"]) < 4 and len(x) < 40:
                 cur["goalies"].append(x)
         elif x:
@@ -645,7 +750,7 @@ def find_id(ros, name, want=None, used=()):
 
 def team_lineup(p, abbr):
     """in = joueurs de champ alignes, out = laisses de cote, inj = [id, blessure], g = gardien, x = noms non reconnus ou ecrits deux fois
-    (le site ne declare alors absent aucun joueur manquant)."""
+    (le site ne declare alors absent aucun joueur manquant), ln = lignes d'attaque et paires de defense."""
     ros = roster_ids(abbr)
     ids = [find_id(ros, n, k) for n, k in p["skaters"]]
     goalies = []
@@ -655,7 +760,7 @@ def team_lineup(p, abbr):
             ids.append(i)
         else:
             goalies.append(n)
-    return {"c": 0, "in": sorted({i for i in ids if i}), "x": len(ids) - len({i for i in ids if i}),
+    return {"c": 0, "ln": line_ids(p, lambda n, k: find_id(ros, n, k)), "in": sorted({i for i in ids if i}), "x": len(ids) - len({i for i in ids if i}),
             "out": sorted(i for i in (find_id(ros, n, None, ids) for n, _ in p["scratched"]) if i),
             "inj": [[i, why] for i, why in ((find_id(ros, n, None, ids), w) for n, w in p["injured"]) if i],
             "g": goalies[0] if goalies else None}
