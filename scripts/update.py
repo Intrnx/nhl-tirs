@@ -10,7 +10,7 @@ Modes :
 Compositions du soir (cle « lu » de live.json) : compositions probables de NHL.com, puis absents officiels
 de l'API NHL un peu avant le match. Si la page est illisible, le reste de la mise a jour continue sans elle.
 
-Cotes de victoire des equipes (cle « od ») : cotes d'avant-match publiees par l'API NHL, sans nom de bookmaker.
+Cotes 1N2 sur 60 minutes (cle « o3 ») : cotes d'avant-match publiees par l'API NHL, sans nom de bookmaker.
 
 Power play (docs/pp.json, puis « pu » dans live.json et « pq » dans players.json) : temps de jeu en superiorite
 numerique et joueurs sur la glace, lus dans les feuilles de match officielles de NHL.com.
@@ -83,9 +83,9 @@ DAYS_BACK, DAYS_AHEAD = 3, 7
 FINISHED = ("FINAL", "OFF")
 STARTED = ("LIVE", "CRIT", "FINAL", "OFF")
 PAUSE = 0.15
-# sources des cotes de victoire dans l'API NHL (prolongation et tirs au but compris). Les autres sont ecartees :
-# pari sur 60 minutes, ou equipes inversees.
-ODDS_IDS = (7, 8, 9)
+# pari 1N2 sur 60 minutes : pays dont l'API NHL publie les cotes, et format (True = cote americaine).
+# FI est ecarte (cotes melangees entre domicile, nul et exterieur).
+ODDS3 = (("US", True), ("CA", True), ("SK", False), ("SE", False), ("CZ", False))
 
 
 def fetch(path, tries=3):
@@ -851,7 +851,7 @@ def lineups(now, days, names, old):
     return {k: v for k, v in out.items() if v}, ok
 
 
-# ---------------------------------------------------------------- cotes de victoire des equipes
+# ---------------------------------------------------------------- cotes 1N2 des equipes
 def decimal_odd(v):
     """Cote americaine en cote decimale : '+150' -> 2.5, '-200' -> 1.5 ; None si illisible."""
     try:
@@ -868,34 +868,34 @@ def median(xs):
     return (xs[(n - 1) // 2] + xs[n // 2]) / 2
 
 
-def team_odds(now, days, old):
-    """{id du match: [cote domicile, cote exterieur]}, mediane des sources. Fige au debut du match : la derniere
-    cote d'avant-match reste affichee ensuite. L'API ne donne les cotes que le jour meme."""
+def odds_1x2(now, days, old):
+    """{id du match: [domicile, nul, exterieur]} sur 60 minutes, mediane des pays ; fige au debut du match."""
     games = {str(g["id"]): g for gs in days.values() for g in gs}
     out = {k: v for k, v in old.items() if k in games}
-    today = us_today(now)
-    for d in (today, today + timedelta(days=1)):
-        if not any(soon(g, now, 48 * 60) for g in days.get(d.isoformat(), [])):
-            continue
+    if not any(soon(g, now, 24 * 60) for g in games.values()):
+        return out
+    seen = {}
+    for country, american in ODDS3:
         try:
-            found = fetch(f"/score/{d.isoformat()}").get("games") or []
-            for g in found:
-                key = str(g.get("id"))
-                if key not in games or not soon(games[key], now, 48 * 60) or g.get("gameState") not in ("FUT", "PRE"):
+            for g in fetch(f"/partner-game/{country}/now", tries=2).get("games") or []:
+                key, o = str(g.get("gameId")), {}
+                if key not in games or not soon(games[key], now, 24 * 60):
                     continue
-                h, a = ({o.get("providerId"): decimal_odd(o.get("value")) for o in g[t].get("odds") or []}
-                        for t in ("homeTeam", "awayTeam"))
-                both = [(h[i], a[i]) for i in ODDS_IDS if h.get(i) and a.get(i) and 1 <= 1 / h[i] + 1 / a[i] <= 1.15]
-                if not both:
-                    continue
-                new = [round(median([x[i] for x in both]), 2) for i in (0, 1)]
-                was = out.get(key)   # un mouvement minuscule ne change pas le fichier
-                if not was or max(abs(x - y) for x, y in zip(new, was)) >= 0.03:
-                    out[key] = new
+                for i, t in ((0, "homeTeam"), (2, "awayTeam")):
+                    for x in g[t].get("odds") or []:
+                        if x.get("description") == "MONEY_LINE_3_WAY":
+                            v = decimal_odd(x.get("value")) if american else float(x.get("value") or 0)
+                            o[1 if x.get("qualifier") == "Draw" else i] = v
+                if len(o) == 3 and all(v and v > 1 for v in o.values()) and 1 <= sum(1 / v for v in o.values()) <= 1.2:
+                    seen.setdefault(key, []).append(o)
         except Exception as e:  # noqa: BLE001
-            # les cotes ne doivent jamais bloquer les resultats
-            print(f"Cotes des equipes indisponibles : {e}", file=sys.stderr)
+            print(f"Cotes 1N2 indisponibles ({country}) : {e}", file=sys.stderr)
         time.sleep(PAUSE)
+    for key, os3 in seen.items():
+        new = [round(median([o[i] for o in os3]), 2) for i in range(3)]
+        was = out.get(key)
+        if not was or max(abs(x - y) for x, y in zip(new, was)) >= 0.05:
+            out[key] = new
     return out
 
 
@@ -916,14 +916,14 @@ def update_live(now):
         d += timedelta(days=7)
         time.sleep(PAUSE)
 
-    old_box, old_lu, old_at, old_od, old_pu = {}, {}, None, {}, {}
+    old_box, old_lu, old_at, old_o3, old_pu = {}, {}, None, {}, {}
     if os.path.exists(LIVE_OUT):
         try:
             with open(LIVE_OUT, encoding="utf-8") as f:
                 old = json.load(f)
             old_box, old_lu = old.get("box", {}), old.get("lu", {})
             old_at = old.get("luAt")
-            old_od = old.get("od") or {}
+            old_o3 = old.get("o3") or {}
             old_pu = old.get("pu") or {}
         except (ValueError, OSError):
             pass
@@ -965,7 +965,7 @@ def update_live(now):
         "box": box,
         "lu": lu,
         "luAt": lu_at,
-        "od": team_odds(now, days, old_od),
+        "o3": odds_1x2(now, days, old_o3),
         "pu": pu,
     }
     changed = write_json(LIVE_OUT, data, keep_if_same_except="updated")
