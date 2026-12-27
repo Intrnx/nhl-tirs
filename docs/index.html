@@ -640,6 +640,7 @@ header.scrolled{box-shadow:0 14px 34px -18px rgba(0,0,0,.95)}
         <li><b>Adversaire</b> : la projection monte si l'adversaire concède plus de tirs que la moyenne de la ligue, et baisse sinon.</li>
         <li><b>Domicile</b> : environ +1,6 % à domicile, −1,6 % à l'extérieur. <b>Fatigue</b> : −2,5 % si l'équipe a joué la veille.</li>
         <li><b>Power play</b> : un joueur souvent aligné en supériorité numérique part d'un rythme un peu plus haut, et sa projection bouge si son temps de power play change sur les derniers matchs. L'effet est réel mais petit : l'essentiel se voit déjà dans ses tirs et ses points. Les pénalités que prend l'adversaire ont été testées et n'améliorent pas les probabilités.</li>
+        <li><b>Ligne du soir</b> : si NHL.com annonce un joueur sur une autre ligne que d'habitude, son temps de jeu prévu et ses probabilités bougent avant même le match (badge « ⬆ 1re ligne ce soir »). L'effet est modéré, car l'entraîneur change souvent ses lignes en cours de match, et plus fort sur les buts et les passes que sur les tirs.</li>
         <li><b>Unités de power play</b> (⚡ PP1, PP2) : estimées avec les 4 derniers matchs de l'équipe et la composition du soir. Au test, 4,5 joueurs sur 5 sont justes en 1re unité, et environ 4 sur 5 en 2e. L'entraîneur peut les changer à tout moment.</li>
         <li><b>Probabilité</b> : loi binomiale négative autour de la projection. Réglages choisis sur les matchs de 2024-25 et 2025-26, puis contrôlés sur ceux de cette saison. Les tirs des saisons passées d'un joueur ne comptent pas dans sa probabilité.</li>
         <li><b>Cote juste</b> = 1 ÷ probabilité.</li>
@@ -649,12 +650,12 @@ header.scrolled{box-shadow:0 14px 34px -18px rgba(0,0,0,.95)}
         <li><b>Rythme du joueur</b> : ses buts, ses passes ou ses points par minute cette saison, rapprochés de ceux des joueurs du même poste qui ont un temps de jeu et un rythme de tir semblables. Pour les buts, ce rapprochement est très fort (environ 170 matchs moyens ajoutés pour un attaquant) : une série de buts tient beaucoup à la chance.</li>
         <li><b>Ajustements</b> : temps de jeu prévu, buts concédés par l'adversaire, domicile ou extérieur, équipe qui a joué la veille et temps de jeu en power play. Attaquants et défenseurs ont chacun leurs réglages.</li>
         <li><b>Contrôle</b> : réglé sur 2024-25 et 2025-26, puis testé sur 17 502 lignes joueur-match de cette saison. Les 10 % de joueurs jugés les plus probables : décisifs annoncés à 65 %, réussis à 67 % ; buteurs 34 % et 35 % ; passeurs 48 % et 53 %.</li>
-        <li><b>À savoir</b> : le gardien adverse, les compagnons de ligne et la composition du soir ne sont pas connus du calcul. Un gros avantage affiché sur un buteur est donc à prendre avec prudence.</li>
+        <li><b>À savoir</b> : le gardien adverse et le niveau des compagnons de ligne ne sont pas connus du calcul. Un gros avantage affiché sur un buteur est donc à prendre avec prudence.</li>
       </ul>
       <p><b>Trois modèles au choix</b> (dans la barre de réglages) : <b>Saison</b>, celui décrit ci-dessus ; <b>Mixte</b>, où le rythme de tir compte à 30 % les 10 derniers matchs et à 70 % la saison ; <b>Forme</b>, à 70 % les 10 derniers matchs et 30 % la saison. Le temps de jeu prévu, le power play, l'adversaire, le domicile et la fatigue sont les mêmes dans les trois. Ton choix est gardé dans ton navigateur.</p>
       <p id="btest" class="hidden"></p>
       <p><b>Cotes des équipes</b> : cote de victoire, prolongation et tirs au but compris, au milieu de plusieurs cotes d'avant-match publiées par la NHL. L'équipe favorite est celle qui a la cote la plus basse. Le pourcentage est la chance de gagner d'après ces cotes, une fois la marge des bookmakers retirée. Elles sortent le jour du match et restent figées au coup d'envoi : pendant un match, celles des bookmakers bougent avec le score, pas celles du site. Elles peuvent différer un peu des tiennes et ne changent pas les probabilités des joueurs.</p>
-      <p>Données : API publique de la NHL. Stats des joueurs mises à jour 3 fois par jour ; calendrier, scores et tirs cadrés des matchs terminés ou en cours toutes les 10 minutes environ pendant les matchs. La page se rafraîchit seule. <b>Compositions du soir</b> : compos probables de NHL.com, puis absents officiels de la NHL peu avant le match. Un joueur annoncé absent passe en bas de la liste de son équipe et sort des classements. Les probabilités des autres joueurs ne changent pas. Une compo probable peut encore bouger : vérifie avant de miser. Le badge « absent » signale un joueur qui n'était pas sur la feuille du dernier match de son équipe.</p>
+      <p>Données : API publique de la NHL. Stats des joueurs mises à jour 3 fois par jour ; calendrier, scores et tirs cadrés des matchs terminés ou en cours toutes les 10 minutes environ pendant les matchs. La page se rafraîchit seule. <b>Compositions du soir</b> : compos probables de NHL.com, puis absents officiels de la NHL peu avant le match. Un joueur annoncé absent passe en bas de la liste de son équipe et sort des classements. Les probabilités bougent seulement pour les joueurs qui changent de ligne. Une compo probable peut encore bouger : vérifie avant de miser. Le badge « absent » signale un joueur qui n'était pas sur la feuille du dernier match de son équipe.</p>
   </details>
 </main>
 <footer class="wrap">Tirs cadrés NHL · statistiques issues de l'API publique de la NHL · site non officiel, sans lien avec la NHL</footer>
@@ -718,6 +719,12 @@ var CF={c:-0.012,K:8.7,bF:0.27,bD:0.35,HL:60,HT:3,al:0.77,be:1.09,go:0.82,Ko:6.4
 // power play (F = attaquants, D = défenseurs) : x = part habituelle du temps de jeu en PP, u = effet de cette part sur le rythme du poste, v = effet d'un changement de rôle récent, c = recentrage. pl.pq = [secondes de PP par match : saison, derniers matchs]
 var CFPP={F:{x:0.13,u:1,v:0.63,c:0.007},D:{x:0.06,u:2.69,v:1.54,c:-0.011}};
 function ppFx(pq,E,x,st){return pq?[Math.exp(E.u*(pq[0]/st-x)),Math.exp((E.c||0)+E.v*(pq[1]-pq[0])/st)]:[1,1];}
+/* lignes annoncées ce soir (live.json, clé « ln » des compositions) comparées à celles des derniers matchs (pl.ln = [rôle habituel, dernière ligne, poste])
+   T : temps de jeu type de chaque ligne ou paire ; toi, s, p, g, a : part de l'écart qui se retrouve dans le temps de jeu, les tirs, les points, les buts, les passes */
+var LN={T:{F:[1110,1002,870,684],D:[1344,1218,966,900]},F:{toi:.31,s:.26,p:.65,g:.65,a:.67},D:{toi:.32,s:.09,p:.31,g:.25,a:.38}};
+function lnRole(pl,id,team,g){var l=luTeam(g,team),q=pl.ln,r=-1;if(!l||!l.ln||!q)return null;l.ln[q[2]].forEach(function(x,i){if(r<0&&x.indexOf(Number(id))>=0)r=i;});
+  return r<0?null:{r:r,was:q[1],k:q[2],d:Math.log(LN.T[q[2]][Math.min(r,3)])-q[0]};}
+function lnName(k,r){return (r?(r+1)+'e':'1re')+(k==='D'?' paire':' ligne');}
 function posRate(pos){var c=S.P._pr;if(!c){var gp=0,old=addDays(String(S.P.updated).slice(0,10),-90),a={D:[0,0],F:[0,0]};Object.keys(S.P.players).forEach(function(id){var p=S.P.players[id];if(p.d&&p.d[0]&&p.d[0]<old)return;gp=Math.max(gp,p.s.length);if(!p.m||p.m.length!==p.s.length)return;var x=a[p.pos==='D'?'D':'F'];x[0]+=sum(p.s);x[1]+=sum(p.m);});
   c=S.P._pr={D:a.D[1]?a.D[0]/a.D[1]:null,F:a.F[1]?a.F[0]/a.F[1]:null,gp:gp};}return c[pos==='D'?'D':'F'];}
 function baseExp(s,m,M,pos,pq){var n=s.length,ms=sum(s)/n,l10=s.slice(0,10),m10=sum(l10)/l10.length,info={toiSeason:null,toiRecent:null,toiExp:null,toiRatio:null};
@@ -749,13 +756,15 @@ function evMu(pl,e,oppFactor,tired,home,toiExp,gp){var n=e.length,m=pl.m,s=pl.s;
   var r=(1-w)*(he+x*pr)/(ht+x)+w*(sum(e.slice(0,10))+x*pr)/(sum(m.slice(0,10))+x);
   var pp=E.pp?Math.pow((Math.min(pl.pp||0,sum(pl.g)+sum(pl.a))+10*EV.PP)/(sum(pl.g)+sum(pl.a)+10)/EV.PP,E.pp):1;
   return r*toiExp*pp*px[1]*Math.pow(1+(oppFactor-1)*gp/(gp+EV.Ko),E.go)*Math.exp(E.c+(home==null?0:home?E.h:-E.h)+(tired?E.f:0));}
-function model(pl,oppFactor,tired,home){ // home : true = domicile, false = extérieur, null = inconnu
+function model(pl,oppFactor,tired,home,role){ // home : true = domicile, false = extérieur, null = inconnu ; role : ligne de ce soir (voir lnRole)
   var M=S.P.model,ev=S.mt!=='s',s=ser(pl),n=s.length,ms=sum(s)/n,l10=s.slice(0,10),m10=sum(l10)/l10.length,i;
   posRate(pl.pos);var gp=S.P._pr.gp,opp=Math.pow(1+(oppFactor-1)*gp/(gp+CF.Ko),CF.go);
-  var be=baseExp(pl.s,pl.m,M,pl.pos,pl.pq),mu=ev?evMu(pl,s,oppFactor,tired,home,be[1].toiExp,gp):be[0]*opp*Math.exp((home==null?0:home?CF.h:-CF.h)+(tired?CF.f:0)),vv=ev?mu:mu*CF.R,lines=[];
+  var be=baseExp(pl.s,pl.m,M,pl.pos,pl.pq),mu=ev?evMu(pl,s,oppFactor,tired,home,be[1].toiExp,gp):be[0]*opp*Math.exp((home==null?0:home?CF.h:-CF.h)+(tired?CF.f:0)),vv,lines=[];
+  if(role&&be[1].toiExp){var lw=LN[role.k];mu*=Math.exp(lw[S.mt]*role.d);be[1].toiExp=Math.round(be[1].toiExp*Math.exp(lw.toi*role.d));}
+  vv=ev?mu:mu*CF.R;
   for(var k=1;k<=mt().max;k++){var emp=0,a5=0,a10=0;for(i=0;i<n;i++)if(s[i]>=k){emp++;if(i<5)a5++;if(i<10)a10++;}emp/=n;
     var p=nbSf(k,mu,vv);lines.push({k:k,p:p,fair:p>0.001?1/p:null,l5:a5,l10:a10,season:emp});}
-  return Object.assign({id:pl.id,name:pl.n,pos:pl.pos,num:pl.num,team:pl.t,shots:s,last10:l10,last10dates:pl.d,last10opp:pl.o,last10toi:pl.m?pl.m.slice(0,10):null,mu:mu,avg:ms,avg10:m10,gp:n,lines:lines,pq:pl.pq||null},be[1]);
+  return Object.assign({id:pl.id,name:pl.n,pos:pl.pos,num:pl.num,team:pl.t,shots:s,last10:l10,last10dates:pl.d,last10opp:pl.o,last10toi:pl.m?pl.m.slice(0,10):null,mu:mu,avg:ms,avg10:m10,gp:n,lines:lines,pq:pl.pq||null,role:role||null},be[1]);
 }
 
 /* ---------- données du jour ---------- */
@@ -767,9 +776,9 @@ function dayObj(d){return (S.L.days||[]).filter(function(x){return x.date===d;})
 function playedOn(team,d){return dayObj(d).games.some(function(g){return g.home===team||g.away===team;});}
 function teamCtx(abbr,opp,date){
   var key=S.mt+S.mk+'|'+abbr+'|'+opp+'|'+date;if(teamCache[key])return teamCache[key];
-  var df=defBy[opp]||{shotsAgainst:S.mt==='s'?S.P.league.shotsAgainstAvg:S.P.league.goalsAgainstAvg,rank:null,factor:1},tired=playedOn(abbr,addDays(date,-1)),home=dayObj(date).games.some(function(g){return g.home===abbr&&g.away===opp;});
+  var df=defBy[opp]||{shotsAgainst:S.mt==='s'?S.P.league.shotsAgainstAvg:S.P.league.goalsAgainstAvg,rank:null,factor:1},tired=playedOn(abbr,addDays(date,-1)),gm=dayObj(date).games.filter(function(g){return g.home===abbr&&g.away===opp||g.away===abbr&&g.home===opp;})[0],home=!!gm&&gm.home===abbr;
   var ids=(S.P.rosters[abbr]||[]),players=[];
-  ids.forEach(function(id){var pl=S.P.players[id];if(!pl)return;pl.id=id;players.push(model(pl,df.factor,tired,home));});
+  ids.forEach(function(id){var pl=S.P.players[id];if(!pl)return;pl.id=id;players.push(model(pl,df.factor,tired,home,lnRole(pl,id,abbr,gm)));});
   players.sort(function(a,b){return b.mu-a.mu;});
   return teamCache[key]={opp:opp,tired:tired,oppShotsAgainst:df.shotsAgainst,oppFactor:df.factor,oppRank:df.rank,players:players};
 }
@@ -868,6 +877,9 @@ function ring(pv,label,from){var w=el('div','ring'),r=31,c=2*Math.PI*r,svg=svgEl
   w.appendChild(svg);var v=el('div','v'),inner=el('div');inner.appendChild(el('b',null,Math.round(pv*100)+'%'));inner.appendChild(el('small',null,label));v.appendChild(inner);w.appendChild(v);
   onSee(w,function(){requestAnimationFrame(function(){fg.style.strokeDashoffset=c*(1-pv);});});return w;}
 function countUp(node,to,dec,suffix,from){from=from||0;if(RM||from===to){node.textContent=to.toFixed(dec)+(suffix||'');return;}node.textContent=from.toFixed(dec)+(suffix||'');var t0=null,d=700;function f(ts){if(!t0)t0=ts;var k=Math.min(1,(ts-t0)/d),e=1-Math.pow(1-k,3);node.textContent=(from+(to-from)*e).toFixed(dec)+(suffix||'');if(k<1)requestAnimationFrame(f);}requestAnimationFrame(f);}
+// joueur qui change de ligne ce soir par rapport à ses derniers matchs
+function lnBadge(p){var o=p.role;if(!o||o.r===o.was||Math.abs(o.d)<.05||(o.d>0)!==(o.r<o.was)||isOut(p))return null;var up=o.d>0,b=el('span','role '+(up?'up':'down'),(up?'⬆ ':'⬇ ')+lnName(o.k,o.r)+' ce soir');
+  b.title=lnName(o.k,o.was)+' au dernier match. Ses probabilités en tiennent compte.';return b;}
 function toiBadge(p){if(!p.toiRatio)return null;var d=p.toiRecent-p.toiSeason;if(p.toiRatio>=1.08)return el('span','role up','⬆ temps de jeu +'+mmss(d));if(p.toiRatio<=0.92)return el('span','role down','⬇ temps de jeu −'+mmss(-d));return null;}
 
 function seg(id,items,cur,onPick){var box=$(id),pill=box.querySelector('.pill');box.querySelectorAll('button').forEach(function(b){b.remove();});
@@ -1015,7 +1027,7 @@ function playerRow(p,idx){
   var n=el('div','c-n'),b=el('button','pbtn');b.appendChild(pAvatar(p));
   var info=el('div'),nm=el('div','pname',p.name);nm.appendChild(el('span','arrow','›'));info.appendChild(nm);
   info.appendChild(el('div','pmeta',(p.pos==='D'?'Défenseur':'Attaquant')+(p.num?' · #'+p.num:'')+' · proj. '+p.mu.toFixed(2)+' '+mt().short+(p.toiRecent?' · '+mmss(p.toiRecent)+' de jeu':'')));
-  var tags=el('div','tags'),st=streak(p,k),ab=absBadge(p);if(ab)tags.appendChild(ab);var pu=isOut(p)?0:ppUnitOf(p,curGame());if(pu){var pt=el('span','ppt u'+pu,'⚡ PP'+pu);pt.title=(pu===1?'1re':'2e')+' unité de power play probable';tags.appendChild(pt);}if(st>=3)tags.appendChild(el('span','streak','🔥 '+st+' de suite'));var tb2=toiBadge(p);if(tb2)tags.appendChild(tb2);if(tags.childNodes.length)info.appendChild(tags);
+  var tags=el('div','tags'),st=streak(p,k),ab=absBadge(p);if(ab)tags.appendChild(ab);var pu=isOut(p)?0:ppUnitOf(p,curGame());if(pu){var pt=el('span','ppt u'+pu,'⚡ PP'+pu);pt.title=(pu===1?'1re':'2e')+' unité de power play probable';tags.appendChild(pt);}if(st>=3)tags.appendChild(el('span','streak','🔥 '+st+' de suite'));var lb2=lnBadge(p);if(lb2)tags.appendChild(lb2);var tb2=toiBadge(p);if(tb2)tags.appendChild(tb2);if(tags.childNodes.length)info.appendChild(tags);
   b.appendChild(info);b.addEventListener('click',function(){openSheet(p);});n.appendChild(b);n.appendChild(favBtn(p.id,p.name));row.appendChild(n);
   var c=el('div','c-b'),bx=el('div','boxes');
   p.last10.forEach(function(s,i){var x=el('div','bx'+(s>=k?' ok':'')+(i<5?' l5':''),String(s));var t=(p.last10dates&&p.last10dates[i]||'')+(p.last10opp&&p.last10opp[i]?' vs '+p.last10opp[i]:'')+(p.last10toi&&p.last10toi[i]?' · '+mmss(p.last10toi[i]):'');if(t)x.title=t;bx.appendChild(x);});
@@ -1143,7 +1155,7 @@ function renderToi(){
   [['#'],['Joueur'],['Temps/m','num'],['5 der.','num hide-sm'],[cap(mt().short)+'/m','num'],['10 der.','num hide-sm'],['Total','num hide-sm'],[k+'+','num']].forEach(function(c){hr.appendChild(el('th',c[1]||null,c[0]));});th.appendChild(hr);
   var rows=Object.keys(S.P.players).map(function(id){var p=S.P.players[id];p.id=+id;return p;}).filter(function(p){return posOk(p.pos)&&p.m&&p.m.length===p.s.length;})
     .map(function(p){return {p:p,toi:sum(p.m)/p.m.length};}).sort(function(a,b){return b.toi-a.toi;});
-  rows.slice(0,TOIN).forEach(function(x,i){var g=on[x.p.t],opp=g?(g.home===x.p.t?g.away:g.home):null,p=model(x.p,g&&defBy[opp]?defBy[opp].factor:1,!!g&&playedOn(x.p.t,addDays(g.date,-1)),g?g.home===x.p.t:null);
+  rows.slice(0,TOIN).forEach(function(x,i){var g=on[x.p.t],opp=g?(g.home===x.p.t?g.away:g.home):null,p=model(x.p,g&&defBy[opp]?defBy[opp].factor:1,!!g&&playedOn(x.p.t,addDays(g.date,-1)),g?g.home===x.p.t:null,g?lnRole(x.p,x.p.id,x.p.t,g):null);
     var tr=el('tr','click');tr.dataset.pid=p.id;tr.style.animationDelay=Math.min(i%50*15,500)+'ms';tr.appendChild(el('td',null,String(i+1)));
     var td=el('td'),c=el('div','tcell'),nm=el('div');c.appendChild(avatar(p.name,p.num,p.team));nm.appendChild(el('b',g?'today':null,p.name));nm.appendChild(el('div','pmeta',p.team+' · '+(p.pos==='D'?'Déf.':'Att.')+' · '+p.gp+' matchs'));c.appendChild(nm);td.appendChild(c);tr.appendChild(td);
     var tt=el('td','num');tt.appendChild(el('b',null,mmss(x.toi)));tr.appendChild(tt);
@@ -1186,7 +1198,7 @@ function openSheet(p,ctx){
   var meta=(p.pos==='D'?'Défenseur':'Attaquant')+' · '+tName(p.team);
   if(ctx&&ctx.res)meta+=' · ce match : '+qty(val(ctx.res))+' vs '+ctx.opp;
   else if(t)meta+=' · vs '+t.opp+' ('+t.oppShotsAgainst.toFixed(1)+' '+conceded()+'/m, '+t.oppRank+'e)'+(t.tired?' · 2e match en 2 jours':'');
-  hl.appendChild(el('div','pmeta',meta));var ab=ctx&&ctx.res?null:absBadge(p);if(ab)hl.appendChild(ab);who.appendChild(hl);h.appendChild(who);h.appendChild(favBtn(p.id,p.name));var cl=el('button','x','✕');cl.setAttribute('aria-label','Fermer');cl.addEventListener('click',closeSheet);h.appendChild(cl);sh.appendChild(h);
+  hl.appendChild(el('div','pmeta',meta));var ab=ctx&&ctx.res?null:absBadge(p);if(ab)hl.appendChild(ab);var lb=ctx?null:lnBadge(p);if(lb)hl.appendChild(lb);who.appendChild(hl);h.appendChild(who);h.appendChild(favBtn(p.id,p.name));var cl=el('button','x','✕');cl.setAttribute('aria-label','Fermer');cl.addEventListener('click',closeSheet);h.appendChild(cl);sh.appendChild(h);
   var kp=el('div','kpis');[[ctx&&ctx.res?'Projection (avant match)':'Projection',p.mu,2],['Moyenne saison',p.avg,2],['Moyenne 10 der.',p.avg10,2],['Matchs joués',p.gp,0]].forEach(function(a){var d=el('div','kpi'),b=el('b');d.appendChild(el('small',null,a[0]));d.appendChild(b);kp.appendChild(d);countUp(b,a[1],a[2]);});
   if(p.toiSeason){[['Temps de jeu saison',mmss(p.toiSeason)],['Temps de jeu 5 der.',mmss(p.toiRecent)],['Temps de jeu prévu',mmss(p.toiExp)]].concat(p.pq?[['Power play / match',mmss(p.pq[0])],['PP derniers matchs',mmss(p.pq[1])]]:[]).forEach(function(a,i){var d=el('div','kpi');d.appendChild(el('small',null,a[0]));var b=el('b',null,a[1]);if(i===1&&p.toiRatio)b.style.color=p.toiRatio>=1.08?'var(--good)':(p.toiRatio<=0.92?'var(--mid)':'');d.appendChild(b);kp.appendChild(d);});}
   sh.appendChild(kp);sh.appendChild(chart(p,S.line,null));
@@ -1310,8 +1322,8 @@ function renderCmpTop(){var card=$('cmpTopCard'),tb=$('cmpTopBody'),th=$('cmpTop
    ligne = [id joueur, nom, équipe, k, cote plus, cote moins, proba Saison, proba Mixte, proba Forme, résultat]
    résultat : null = en attente, 0 et plus = tirs cadrés, -1 = n'a pas joué, -2 = introuvable. Un match retiré garde {x:1}. */
 var SV={s:{},p:{},g:{},a:{}},SUIVI=SV.s,SVMK=['saison','mixte','forme'],SVOPEN={},SVALL=false,SVERR=false;
-var MODELE='evenements-2026-12-27'; // même chose pour buteur, passeur et décisif
-var MODELV='2026-12-27'; // à changer à chaque modification du calcul, pour comparer les versions
+var MODELE='evenements-2026-12-27-lignes'; // même chose pour buteur, passeur et décisif
+var MODELV='2026-12-27-lignes'; // à changer à chaque modification du calcul, pour comparer les versions
 function svLoad(){try{SUIVI=JSON.parse(localStorage.getItem('suivi'+mt().key)||'{}')||{};}catch(e){SUIVI={};}SV[S.mt]=SUIVI;}
 function svSave(){try{localStorage.setItem('suivi'+mt().key,JSON.stringify(SUIVI));SVERR=false;}catch(e){SVERR=true;}}
 // probas des 3 modèles avec les seuls matchs joués avant la date du match
@@ -1319,7 +1331,7 @@ function svProbs(pid,team,g,k){var pl=S.P.players[pid];if(!pl||k<1||k>mt().max)r
   var c=0;(pl.d||[]).forEach(function(d){if(d>=g.date)c++;});if(pl.s.length-c<1)return null;
   var q=Object.assign({},pl,{id:pid,s:pl.s.slice(c),g:pl.g?pl.g.slice(c):null,a:pl.a?pl.a.slice(c):null,m:pl.m?pl.m.slice(c):null,d:(pl.d||[]).slice(c),o:(pl.o||[]).slice(c)});
   var opp=team===g.home?g.away:g.home,df=defBy[opp]||{factor:1},tired=playedOn(team,addDays(g.date,-1)),mk=S.mk;
-  try{return SVMK.map(function(m){S.mk=m;return Math.round(model(q,df.factor,tired,team===g.home).lines[k-1].p*1e4)/1e4;});}finally{S.mk=mk;}}
+  try{return SVMK.map(function(m){S.mk=m;return Math.round(model(q,df.factor,tired,team===g.home,lnRole(pl,pid,team,g)).lines[k-1].p*1e4)/1e4;});}finally{S.mk=mk;}}
 function svResult(id,e,g,r){ // tirs cadrés du joueur : feuille de match, sinon ses derniers matchs
   var b=g&&isOver(g)&&S.L.box[id];
   if(b){var x=b.h.concat(b.a).filter(function(y){return String(y[0])===r[0];})[0];return x?val(x):-1;}
