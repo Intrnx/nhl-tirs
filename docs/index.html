@@ -663,6 +663,14 @@ header.scrolled{box-shadow:0 14px 34px -18px rgba(0,0,0,.95)}
 <div class="toast" id="toast" role="status"></div>
 
 <script>
+// Compteur de visites (GoatCounter, sans cookies). L'adresse envoyée est fixe : rien de ce qui suit le # ne part.
+// Un onglet ouvert avec #c= n'est jamais compté.
+(function(){var g=window.goatcounter={path:'/nhl-tirs/',title:'Tirs cadrés NHL'};
+try{if(location.hash.indexOf('#c=')===0)sessionStorage.setItem('sansCompteur','1');if(sessionStorage.getItem('sansCompteur'))g.no_onload=true;}catch(e){if(location.hash.indexOf('#c=')===0)g.no_onload=true;}})();
+</script>
+<script data-goatcounter="https://internox.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+
+<script>
 (function(){
 'use strict';
 var TEAMS={ANA:['Anaheim Ducks','#F47A38','#111111'],BOS:['Boston Bruins','#111111','#FFB81C'],BUF:['Buffalo Sabres','#003087','#FFB81C'],CGY:['Calgary Flames','#C8102E','#F1BE48'],CAR:['Carolina Hurricanes','#CC0000','#111111'],CHI:['Chicago Blackhawks','#CF0A2C','#111111'],COL:['Colorado Avalanche','#6F263D','#236192'],CBJ:['Columbus Blue Jackets','#002654','#CE1126'],DAL:['Dallas Stars','#006847','#8F8F8C'],DET:['Detroit Red Wings','#CE1126','#FFFFFF'],EDM:['Edmonton Oilers','#041E42','#FF4C00'],FLA:['Florida Panthers','#C8102E','#041E42'],LAK:['Los Angeles Kings','#111111','#A2AAAD'],MIN:['Minnesota Wild','#154734','#A6192E'],MTL:['Montréal Canadiens','#AF1E2D','#192168'],NSH:['Nashville Predators','#FFB81C','#041E42'],NJD:['New Jersey Devils','#CE1126','#111111'],NYI:['New York Islanders','#00539B','#F47D30'],NYR:['New York Rangers','#0038A8','#CE1126'],OTT:['Ottawa Senators','#C52032','#111111'],PHI:['Philadelphia Flyers','#F74902','#111111'],PIT:['Pittsburgh Penguins','#111111','#FCB514'],SJS:['San Jose Sharks','#006D75','#EA7200'],SEA:['Seattle Kraken','#001628','#99D9D9'],STL:['St. Louis Blues','#002F87','#FCB514'],TBL:['Tampa Bay Lightning','#002868','#FFFFFF'],TOR:['Toronto Maple Leafs','#00205B','#FFFFFF'],UTA:['Utah Mammoth','#6CACE4','#090909'],VAN:['Vancouver Canucks','#00205B','#00843D'],VGK:['Vegas Golden Knights','#333F42','#B4975A'],WSH:['Washington Capitals','#C8102E','#041E42'],WPG:['Winnipeg Jets','#041E42','#AC162C']};
